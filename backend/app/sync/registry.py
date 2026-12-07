@@ -11,6 +11,9 @@ from sqlalchemy import Date, DateTime, Numeric, Uuid, inspect
 
 from app.core import crypto
 from app.models import (
+    AcademicYear,
+    AttendanceDay,
+    Correspondence,
     CustomFieldDefinition,
     DocumentTemplate,
     Employee,
@@ -24,6 +27,8 @@ from app.models import (
     RulePack,
     School,
     ServiceEvent,
+    Student,
+    StudentCertificate,
 )
 
 SYSTEM_FIELDS = {"id", "tenant_id", "workspace_id", "version", "created_at", "updated_at", "updated_by", "deleted_at"}
@@ -48,6 +53,13 @@ class EntitySpec:
     # It can only change through an explicit API transition (e.g. reopening a
     # verified pension case), never by a plain edit or a sync push.
     locked_when: tuple[str, frozenset[str]] | None = None
+    # Rows carry school_id and are restricted by Membership.school_ids.
+    school_scoped: bool = False
+    # Permission that reveals the ``sensitive`` fields (others see them masked).
+    sensitive_read: str = "employee.sensitive.read"
+    # Field groups that must be unique among the workspace's rows (deleted rows included,
+    # matching the database constraint); checked before writing for a clear error.
+    unique: tuple[tuple[str, ...], ...] = ()
 
     def is_locked(self, obj) -> bool:
         return self.locked_when is not None and getattr(obj, self.locked_when[0]) in self.locked_when[1]
@@ -75,6 +87,7 @@ ENTITIES: dict[str, EntitySpec] = {
                 **{f: "employee.sensitive.write" for f in ("aadhaar", "pan", "bank_account_number")},
             },
             strict_fields=frozenset(EMPLOYEE_FINANCIAL),
+            school_scoped=True,
         ),
         EntitySpec("service_event", ServiceEvent, policy="strict"),
         EntitySpec("custom_field", CustomFieldDefinition),
@@ -111,6 +124,37 @@ ENTITIES: dict[str, EntitySpec] = {
             locked_when=("status", frozenset({"approved", "rejected", "cancelled"})),
         ),
         EntitySpec("leave_adjustment", LeaveAdjustment, policy="strict"),
+        # --- school administration
+        EntitySpec("academic_year", AcademicYear, school_scoped=True, unique=(("school_id", "label"),)),
+        EntitySpec(
+            "student",
+            Student,
+            sensitive=frozenset({"aadhaar"}),
+            guarded={"aadhaar": "student.sensitive.write"},
+            school_scoped=True,
+            sensitive_read="student.sensitive.read",
+            unique=(("school_id", "gr_number"),),
+        ),
+        EntitySpec(
+            "student_certificate",
+            StudentCertificate,
+            policy="strict",
+            locked_when=("status", frozenset({"issued"})),
+            school_scoped=True,
+            unique=(("school_id", "kind", "academic_year", "serial_number", "copy_number"),),
+        ),
+        EntitySpec(
+            "attendance_day",
+            AttendanceDay,
+            school_scoped=True,
+            unique=(("school_id", "on_date", "standard", "division"),),
+        ),
+        EntitySpec(
+            "correspondence",
+            Correspondence,
+            school_scoped=True,
+            unique=(("school_id", "direction", "register_year", "serial_number"),),
+        ),
     ]
 }
 
@@ -128,7 +172,14 @@ ENTITY_PERMISSIONS = {
     "leave_policy": ("leave.read", "leave.policy.manage"),
     "leave_application": ("leave.read", "leave.write"),
     "leave_adjustment": ("leave.read", "leave.write"),
+    "academic_year": ("student.read", "school.write"),
+    "student": ("student.read", "student.write"),
+    "student_certificate": ("student.read", "certificate.issue"),
+    "attendance_day": ("student.read", "attendance.write"),
+    "correspondence": ("register.read", "register.write"),
 }
+
+MODEL_SPECS = {s.model: s for s in ENTITIES.values()}
 
 
 def to_json(value):

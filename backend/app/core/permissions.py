@@ -31,6 +31,14 @@ PERMISSIONS = {
     "leave.write": "Enter leave applications, openings and adjustments",
     "leave.approve": "Approve, reject or cancel leave",
     "leave.policy.manage": "Edit and approve leave policies",
+    "student.read": "View students, GR register, certificates and attendance",
+    "student.write": "Admit students and edit the student master",
+    "student.sensitive.read": "View student Aadhaar numbers",
+    "student.sensitive.write": "Edit student Aadhaar numbers",
+    "certificate.issue": "Issue leaving, bonafide and character certificates",
+    "attendance.write": "Mark daily student attendance",
+    "register.read": "View the inward/outward register",
+    "register.write": "Enter inward/outward register entries",
     "audit.read": "View audit log",
     "member.manage": "Manage users and roles",
     "settings.manage": "Manage workspace settings",
@@ -39,7 +47,7 @@ PERMISSIONS = {
 
 ALL = frozenset(PERMISSIONS)
 
-_READ = {"school.read", "employee.read", "service.read", "form.read"}
+_READ = {"school.read", "employee.read", "service.read", "form.read", "student.read", "register.read"}
 
 BUILTIN_ROLES: dict[str, dict] = {
     "owner": {"name_en": "Owner", "name_gu": "માલિક", "permissions": ALL},
@@ -87,18 +95,41 @@ BUILTIN_ROLES: dict[str, dict] = {
             "pension.write",
             "leave.read",
             "leave.write",
+            "student.write",
+            "student.sensitive.read",
+            "student.sensitive.write",
+            "certificate.issue",
+            "attendance.write",
+            "register.write",
         },
     },
     "data_entry": {
         "name_en": "Data entry operator",
         "name_gu": "ડેટા એન્ટ્રી ઓપરેટર",
         "permissions": _READ
-        | {"employee.write", "service.write", "form.fill", "sync.use", "leave.read", "leave.write"},
+        | {
+            "employee.write",
+            "service.write",
+            "form.fill",
+            "sync.use",
+            "leave.read",
+            "leave.write",
+            "student.write",
+            "attendance.write",
+            "register.write",
+        },
     },
     "teacher": {
         "name_en": "Teacher",
         "name_gu": "શિક્ષક",
-        "permissions": {"school.read", "form.read", "form.fill", "document.generate"},
+        "permissions": {
+            "school.read",
+            "form.read",
+            "form.fill",
+            "document.generate",
+            "student.read",
+            "attendance.write",
+        },
     },
     "viewer": {"name_en": "Viewer", "name_gu": "દર્શક", "permissions": _READ},
 }

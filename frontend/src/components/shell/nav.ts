@@ -1,8 +1,12 @@
 import {
   ArrowLeftRight,
+  BookOpen,
+  CalendarCheck,
   CalendarDays,
   FileSpreadsheet,
   FileText,
+  GraduationCap,
+  Inbox,
   Landmark,
   LayoutDashboard,
   type LucideIcon,
@@ -25,4 +29,8 @@ export const NAV: { href: string; label: Key; icon: LucideIcon; perm?: string }[
   { href: "/sync/", label: "sync", icon: ArrowLeftRight, perm: "sync.use" },
   { href: "/audit/", label: "audit", icon: ScrollText, perm: "audit.read" },
   { href: "/settings/", label: "settings", icon: Settings },
+  { href: "/students/", label: "students", icon: GraduationCap, perm: "student.read" },
+  { href: "/students/gr/", label: "grRegister", icon: BookOpen, perm: "student.read" },
+  { href: "/students/attendance/", label: "attendance", icon: CalendarCheck, perm: "student.read" },
+  { href: "/registers/", label: "inwardOutward", icon: Inbox, perm: "register.read" },
 ];
