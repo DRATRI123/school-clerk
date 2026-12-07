@@ -10,7 +10,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app.core.storage import LocalStorage
+from app.core.storage import Storage, get_storage
 from app.documents.docx_renderer import render_docx, template_placeholders
 from app.documents.pdf_renderer import render_pdf
 from app.documents.xlsx_renderer import render_xlsx
@@ -31,8 +31,8 @@ MIME = {
 MAX_TEMPLATE_BYTES = 10 * 1024 * 1024
 
 
-def _storage(ctx: WorkspaceContext) -> LocalStorage:
-    return LocalStorage(ctx.settings.storage_dir)
+def _storage(ctx: WorkspaceContext) -> Storage:
+    return get_storage(ctx.settings)
 
 
 def _key(ctx: WorkspaceContext, kind: str, ext: str) -> str:

@@ -31,6 +31,10 @@ PERMISSIONS = {
     "leave.write": "Enter leave applications, openings and adjustments",
     "leave.approve": "Approve, reject or cancel leave",
     "leave.policy.manage": "Edit and approve leave policies",
+    "file.read": "View and download documents and attachments",
+    "file.write": "Upload documents, new versions and attachments",
+    "file.delete": "Delete documents (soft delete, audited)",
+    "file.retention.manage": "Edit and approve document retention policies",
     "audit.read": "View audit log",
     "member.manage": "Manage users and roles",
     "settings.manage": "Manage workspace settings",
@@ -39,7 +43,7 @@ PERMISSIONS = {
 
 ALL = frozenset(PERMISSIONS)
 
-_READ = {"school.read", "employee.read", "service.read", "form.read"}
+_READ = {"school.read", "employee.read", "service.read", "form.read", "file.read"}
 
 BUILTIN_ROLES: dict[str, dict] = {
     "owner": {"name_en": "Owner", "name_gu": "માલિક", "permissions": ALL},
@@ -66,6 +70,7 @@ BUILTIN_ROLES: dict[str, dict] = {
             "pension.write",
             "leave.read",
             "leave.write",
+            "file.write",
         },
     },
     "clerk": {
@@ -87,13 +92,15 @@ BUILTIN_ROLES: dict[str, dict] = {
             "pension.write",
             "leave.read",
             "leave.write",
+            "file.write",
+            "file.delete",
         },
     },
     "data_entry": {
         "name_en": "Data entry operator",
         "name_gu": "ડેટા એન્ટ્રી ઓપરેટર",
         "permissions": _READ
-        | {"employee.write", "service.write", "form.fill", "sync.use", "leave.read", "leave.write"},
+        | {"employee.write", "service.write", "form.fill", "sync.use", "leave.read", "leave.write", "file.write"},
     },
     "teacher": {
         "name_en": "Teacher",

@@ -17,7 +17,7 @@ named pieces are missing.
 | 8 | Formula engine | Done | Safe AST engine, 50+ functions, Decimal math, dates, cross-record LOOKUP/REFERENCE with permissions, dependency graph, cycle detection, limits, effective-dated versions, calculation trace, bilingual docs. Formula editor with highlighting, live validation and function palette done. **Missing:** point-and-click formula builder |
 | 9 | Data mapping | Partial | Master field catalogue, prefill/live mappings, missing-source and type-mismatch detection, mapping report per form. Duplicate destinations cannot occur because field keys are unique. **Missing:** visual mapping UI, conditional and transform mappings |
 | 10 | Document designer | Partial | Word (DOCX) templates, HTML→PDF with embedded Gujarati font, XLSX export, page sizes, snapshots. **Missing:** visual drag-and-drop designer, watermarks/QR/barcode elements, PDF template upload, OCR placement |
-| 12 | Service book | Partial | Chronological events with order no., authority, details, attachment ids, maker-checker approval, full version history. **Missing:** printable service book template pack, attachment upload |
+| 12 | Service book | Partial | Chronological events with order no., authority, details, attachment ids, maker-checker approval, full version history, attachment upload (Part 17). **Missing:** printable service book template pack |
 | 18 | Workflow | Partial | Two-person approval of service entries. **Missing:** configurable multi-step workflow engine, task inbox, notifications |
 | 19 | Search | Partial | Employee search by Gujarati/English name, code, designation. **Missing:** universal search, saved filters, query builder |
 | 20 | SaaS management | Partial | Plan catalogue (data, not code), trial subscription on sign-up, limits, product-owner endpoints separate from customer admin, tenant suspension. **Missing:** payment gateway (Razorpay), invoices with GST, renewals, usage analytics |
@@ -84,8 +84,26 @@ Still to do in this phase:
   grant and inspection registers.
 * **Report builder (Part 16).** Visual query builder over the permitted data model,
   with grouping, subtotals, charts, and XLSX/PDF output.
-* **Document management (Part 17).** Uploads, versioning, previews, retention
-  policies, S3-compatible storage driver.
+* **Document management (Part 17) — done (first version).** Uploads through a
+  storage-driver abstraction (local disk or any S3-compatible service; `boto3` is
+  optional, `SCP_STORAGE_DRIVER=s3` + `SCP_S3_*`). Content-addressed blobs (SHA-256,
+  deduplicated per tenant), documents with title, category, tags, document date and a
+  link to an employee, service-book entry, pension case, leave application or school;
+  every upload of a document is a new version and old versions stay downloadable.
+  Validation: size limit (`SCP_FILE_MAX_BYTES`), allowed types sniffed from the bytes
+  (`SCP_FILE_ALLOWED_MIME`; executables, HTML/SVG and macro documents refused whatever
+  the name), sanitised file names, no path traversal. Images and PDFs preview inline;
+  other types download; every download is audited, permission-checked and
+  tenant-scoped. Retention policies are data (category → N years / forever; sample
+  schedule shipped as a DRAFT marked VERIFY; maker-checker approval) with a
+  past-retention report — it never deletes; deletion is a separate soft, reasoned,
+  audited action. Service-book entries take attachments from the employee profile.
+  Permissions `file.read/write/delete`, `file.retention.manage`. API under
+  `/api/v1/files`, UI under ફાઇલો / Files. **Still to do:** syncing file bytes to and
+  from desktop nodes (metadata syncs, content does not yet), restore of soft-deleted
+  documents, a verified retention schedule (sample marked VERIFY), virus scanning,
+  thumbnails, OCR/full-text search, bulk upload, and attachments on pension cases and
+  leave applications in their own screens (the API already accepts those links).
 * **Workflow engine (Part 18).** Configurable steps, task inbox, notifications.
 
 ## Phase 4 — Scale and commerce

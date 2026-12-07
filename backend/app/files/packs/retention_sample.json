@@ -1,0 +1,14 @@
+{
+  "_comment": "DRAFT sample retention schedule. Every keep_years value is marked VERIFY: check it against the record-retention rules that apply to your office (e.g. the Gujarat government record classification / weeding-out orders and the Education Department's instructions) before approving. keep_years null means keep forever.",
+  "status": "draft",
+  "policies": [
+    {"category": "service_book", "label_en": "Service book and service record", "label_gu": "સેવાપોથી અને સેવા રેકર્ડ", "keep_years": null, "reference": "VERIFY", "note": "VERIFY: permanent record (sample value)"},
+    {"category": "appointment_order", "label_en": "Appointment, promotion and transfer orders", "label_gu": "નિમણૂક, બઢતી અને બદલીના હુકમો", "keep_years": null, "reference": "VERIFY", "note": "VERIFY: permanent record (sample value)"},
+    {"category": "pension_case", "label_en": "Pension case papers", "label_gu": "પેન્શન કેસના કાગળો", "keep_years": null, "reference": "VERIFY", "note": "VERIFY: permanent record (sample value)"},
+    {"category": "leave_application", "label_en": "Leave applications", "label_gu": "રજા અરજીઓ", "keep_years": 3, "reference": "VERIFY", "note": "VERIFY: 3 years is a sample value"},
+    {"category": "salary_bill", "label_en": "Salary bills and acquittance", "label_gu": "પગાર બિલ અને પહોંચ", "keep_years": 10, "reference": "VERIFY", "note": "VERIFY: 10 years is a sample value"},
+    {"category": "correspondence", "label_en": "General correspondence", "label_gu": "સામાન્ય પત્રવ્યવહાર", "keep_years": 3, "reference": "VERIFY", "note": "VERIFY: 3 years is a sample value"},
+    {"category": "certificate", "label_en": "Certificates and identity proofs", "label_gu": "પ્રમાણપત્રો અને ઓળખના પુરાવા", "keep_years": null, "reference": "VERIFY", "note": "VERIFY: kept with the service record (sample value)"},
+    {"category": "other", "label_en": "Other documents", "label_gu": "અન્ય દસ્તાવેજો", "keep_years": 5, "reference": "VERIFY", "note": "VERIFY: 5 years is a sample value"}
+  ]
+}

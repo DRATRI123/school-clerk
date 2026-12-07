@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 
+import { ServiceEventAttachments } from "@/components/files";
 import { errorText, useToast } from "@/components/providers";
 import { Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, PageHeader, Select, Spinner, Tabs, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -139,6 +140,7 @@ function ServiceBook({ emp }: { emp: any }) {
               </div>
               {ev.details?.pay_after && <div className="text-sm">₹ {fmtMoney(ev.details.pay_after)}</div>}
               {ev.remarks && <p className="mt-1 text-sm">{ev.remarks}</p>}
+              <ServiceEventAttachments eventId={ev.id} />
             </li>
           ))}
         </ol>

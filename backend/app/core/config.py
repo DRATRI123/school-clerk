@@ -20,6 +20,28 @@ class Settings(BaseSettings):
     deployment_mode: Literal["cloud", "local"] = "cloud"
     database_url: str = "sqlite:///./data/schoolclerk.db"
     storage_dir: str = "./data/files"
+    # File storage driver: "local" (storage_dir) or "s3" (any S3-compatible service; needs boto3)
+    storage_driver: Literal["local", "s3"] = "local"
+    s3_bucket: str | None = None
+    s3_prefix: str = ""
+    s3_endpoint_url: str | None = None  # e.g. https://minio.example.org; None = AWS
+    s3_region: str | None = None
+    s3_access_key_id: str | None = None
+    s3_secret_access_key: str | None = None
+    # Document uploads (Part 17). Types are checked against the file's bytes, not its name.
+    file_max_bytes: int = 20 * 1024 * 1024
+    file_allowed_mime: list[str] = [
+        "application/pdf",
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "text/plain",
+        "text/csv",
+    ]
 
     secret_key: str = Field("dev-insecure-change-me", min_length=16)
     # Fernet key (base64, 32 bytes) for Aadhaar/PAN/bank fields. Generate with:

@@ -180,6 +180,8 @@ class RecordService:
         self.actor.require(ENTITY_PERMISSIONS[entity][1])
         if entity == "employee":
             self.actor.require("employee.delete")
+        if spec.delete_permission:
+            self.actor.require(spec.delete_permission)
         obj = self.get(entity, record_id)
         self._check_unlocked(spec, obj)
         if expected_version is not None and obj.version != expected_version:
@@ -347,6 +349,8 @@ class RecordService:
         self.actor.require(ENTITY_PERMISSIONS[ch.entity][1])
         if ch.op not in ("upsert", "delete"):
             raise ServiceError("op must be upsert or delete")
+        if ch.op == "delete" and spec.delete_permission:
+            self.actor.require(spec.delete_permission)
         client_fields = dict(ch.fields)  # plaintext over TLS; encrypted again at rest
         client_changed = list(ch.changed_fields if ch.changed_fields is not None else client_fields)
         obj = self.s.get(spec.model, ch.record_id)

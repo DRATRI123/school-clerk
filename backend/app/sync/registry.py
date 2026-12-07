@@ -12,7 +12,9 @@ from sqlalchemy import Date, DateTime, Numeric, Uuid, inspect
 from app.core import crypto
 from app.models import (
     CustomFieldDefinition,
+    DocumentRecord,
     DocumentTemplate,
+    DocumentVersion,
     Employee,
     FormDefinition,
     FormSubmission,
@@ -21,9 +23,11 @@ from app.models import (
     LeaveApplication,
     LeavePolicy,
     PensionCase,
+    RetentionPolicy,
     RulePack,
     School,
     ServiceEvent,
+    StoredFile,
 )
 
 SYSTEM_FIELDS = {"id", "tenant_id", "workspace_id", "version", "created_at", "updated_at", "updated_by", "deleted_at"}
@@ -48,6 +52,8 @@ class EntitySpec:
     # It can only change through an explicit API transition (e.g. reopening a
     # verified pension case), never by a plain edit or a sync push.
     locked_when: tuple[str, frozenset[str]] | None = None
+    # extra permission needed to delete (tombstone) a record, via the API or a sync push
+    delete_permission: str | None = None
 
     def is_locked(self, obj) -> bool:
         return self.locked_when is not None and getattr(obj, self.locked_when[0]) in self.locked_when[1]
@@ -111,6 +117,16 @@ ENTITIES: dict[str, EntitySpec] = {
             locked_when=("status", frozenset({"approved", "rejected", "cancelled"})),
         ),
         EntitySpec("leave_adjustment", LeaveAdjustment, policy="strict"),
+        # Document management: metadata syncs; file bytes stay in the storage driver.
+        EntitySpec("stored_file", StoredFile, policy="strict", delete_permission="file.delete"),
+        EntitySpec("document_record", DocumentRecord, delete_permission="file.delete"),
+        EntitySpec("document_version", DocumentVersion, policy="strict", delete_permission="file.delete"),
+        EntitySpec(
+            "retention_policy",
+            RetentionPolicy,
+            policy="strict",
+            locked_when=("status", frozenset({"approved", "retired"})),
+        ),
     ]
 }
 
@@ -128,6 +144,10 @@ ENTITY_PERMISSIONS = {
     "leave_policy": ("leave.read", "leave.policy.manage"),
     "leave_application": ("leave.read", "leave.write"),
     "leave_adjustment": ("leave.read", "leave.write"),
+    "stored_file": ("file.read", "file.write"),
+    "document_record": ("file.read", "file.write"),
+    "document_version": ("file.read", "file.write"),
+    "retention_policy": ("file.read", "file.retention.manage"),
 }
 
 
