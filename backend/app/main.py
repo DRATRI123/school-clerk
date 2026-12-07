@@ -1,0 +1,142 @@
+"""Application factory. The same app runs as the cloud server (PostgreSQL)
+and as the desktop/offline node (SQLite) depending on ``SCP_DEPLOYMENT_MODE``."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import select
+
+from app.core import crypto
+from app.core.config import Settings, get_settings
+from app.core.db import Base, TenantScopeError, make_engine, make_sessionmaker
+from app.core.security import RateLimiter
+from app.formula import FormulaError
+from app.models import Plan
+from app.sync.service import ServiceError
+
+DEFAULT_PLANS = [
+    # Prices are placeholders for the product owner to set in /platform/plans.
+    {
+        "key": "trial",
+        "name_en": "Trial",
+        "name_gu": "અજમાયશ",
+        "limits": {"employees": 25, "users": 2, "schools": 1},
+        "features": ["offline_sync", "forms", "documents"],
+    },
+    {
+        "key": "individual",
+        "name_en": "Individual",
+        "name_gu": "વ્યક્તિગત",
+        "limits": {"employees": 50, "users": 1, "schools": 1},
+        "features": ["offline_sync", "forms", "documents"],
+    },
+    {
+        "key": "clerk_professional",
+        "name_en": "Clerk Professional",
+        "name_gu": "ક્લાર્ક પ્રોફેશનલ",
+        "limits": {"employees": 500, "users": 2, "schools": 10, "workspaces": 10},
+        "features": ["offline_sync", "forms", "documents", "pension"],
+    },
+    {
+        "key": "single_school",
+        "name_en": "Single School",
+        "name_gu": "એક શાળા",
+        "limits": {"employees": 200, "users": 15, "schools": 1},
+        "features": ["offline_sync", "forms", "documents", "pension", "workflow"],
+    },
+    {
+        "key": "multi_school",
+        "name_en": "Multi-School Organization",
+        "name_gu": "બહુ-શાળા સંસ્થા",
+        "limits": {"employees": 3000, "users": 100, "schools": 50},
+        "features": ["offline_sync", "forms", "documents", "pension", "workflow", "central_reports"],
+    },
+    {
+        "key": "enterprise",
+        "name_en": "Enterprise",
+        "name_gu": "એન્ટરપ્રાઇઝ",
+        "limits": {"employees": -1, "users": -1},
+        "features": ["*"],
+    },
+]
+
+
+def seed_plans(factory) -> None:
+    with factory() as s:
+        s.info["bypass_tenant"] = True
+        existing = set(s.scalars(select(Plan.key)))
+        for p in DEFAULT_PLANS:
+            if p["key"] not in existing:
+                s.add(Plan(**p))
+        s.commit()
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    settings.validate_for_production()
+    crypto.configure_encryption(settings.field_encryption_key)
+
+    app = FastAPI(
+        title=f"{settings.product_name} API", version="0.1.0", docs_url="/api/docs", openapi_url="/api/openapi.json"
+    )
+    app.state.settings = settings
+    app.state.engine = make_engine(settings.database_url)
+    app.state.sessionmaker = make_sessionmaker(app.state.engine)
+    app.state.login_limiter = RateLimiter(settings.login_rate_limit_per_minute)
+
+    if settings.environment != "production" or settings.deployment_mode == "local":
+        # Production cloud uses Alembic migrations (alembic upgrade head).
+        Base.metadata.create_all(app.state.engine)
+    if settings.deployment_mode == "cloud":
+        seed_plans(app.state.sessionmaker)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path.startswith("/api/v1"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
+    @app.exception_handler(ServiceError)
+    async def service_error(request: Request, exc: ServiceError):
+        return JSONResponse(
+            {"error": {"code": exc.code, "message": exc.message, "details": exc.details}}, status_code=exc.status
+        )
+
+    @app.exception_handler(FormulaError)
+    async def formula_error(request: Request, exc: FormulaError):
+        return JSONResponse({"error": exc.to_dict()}, status_code=422)
+
+    @app.exception_handler(TenantScopeError)
+    async def scope_error(request: Request, exc: TenantScopeError):
+        return JSONResponse({"error": {"code": "forbidden", "message": "Access denied"}}, status_code=403)
+
+    from app.api import admin, auth, documents, formulas, records, sync
+
+    v1 = "/api/v1"
+    app.include_router(auth.router, prefix=v1)
+    app.include_router(formulas.router, prefix=v1)
+    app.include_router(sync.router, prefix=v1)
+    app.include_router(documents.router, prefix=v1)
+    app.include_router(admin.router, prefix=v1)
+    app.include_router(admin.platform, prefix=v1)
+    app.include_router(records.router, prefix=v1 + "/data")
+
+    @app.get("/api/health")
+    def health():
+        return {"status": "ok", "mode": settings.deployment_mode, "product": settings.product_name}
+
+    return app

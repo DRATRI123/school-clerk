@@ -1,0 +1,93 @@
+"""Role-based access control. Built-in roles; tenants can add custom roles."""
+
+from __future__ import annotations
+
+PERMISSIONS = {
+    "school.read": "View schools",
+    "school.write": "Create/edit schools",
+    "employee.read": "View employees",
+    "employee.write": "Create/edit employees",
+    "employee.delete": "Delete employees",
+    "employee.sensitive.read": "View Aadhaar/PAN/bank numbers",
+    "employee.sensitive.write": "Edit Aadhaar/PAN/bank numbers",
+    "employee.financial.write": "Edit pay and financial fields",
+    "service.read": "View service book",
+    "service.write": "Add service book entries",
+    "service.approve": "Approve service book entries",
+    "form.read": "View forms and submissions",
+    "form.fill": "Fill forms",
+    "form.design": "Design forms and custom fields",
+    "formula.manage": "Manage formula definitions",
+    "document.generate": "Generate documents",
+    "document.template": "Manage document templates",
+    "sync.use": "Synchronise devices",
+    "sync.resolve": "Resolve synchronisation conflicts",
+    "audit.read": "View audit log",
+    "member.manage": "Manage users and roles",
+    "settings.manage": "Manage workspace settings",
+    "billing.manage": "Manage subscription and billing",
+}
+
+ALL = frozenset(PERMISSIONS)
+
+_READ = {"school.read", "employee.read", "service.read", "form.read"}
+
+BUILTIN_ROLES: dict[str, dict] = {
+    "owner": {"name_en": "Owner", "name_gu": "માલિક", "permissions": ALL},
+    "admin": {"name_en": "Administrator", "name_gu": "વહીવટકર્તા", "permissions": ALL - {"billing.manage"}},
+    "headmaster": {
+        "name_en": "Headmaster",
+        "name_gu": "આચાર્ય",
+        "permissions": ALL - {"billing.manage", "member.manage", "settings.manage"},
+    },
+    "accountant": {
+        "name_en": "Accountant",
+        "name_gu": "હિસાબનીશ",
+        "permissions": _READ
+        | {
+            "employee.write",
+            "employee.financial.write",
+            "employee.sensitive.read",
+            "service.write",
+            "form.fill",
+            "document.generate",
+            "sync.use",
+            "formula.manage",
+        },
+    },
+    "clerk": {
+        "name_en": "Clerk",
+        "name_gu": "કારકુન",
+        "permissions": _READ
+        | {
+            "school.write",
+            "employee.write",
+            "employee.sensitive.read",
+            "employee.sensitive.write",
+            "service.write",
+            "form.fill",
+            "form.design",
+            "document.generate",
+            "document.template",
+            "sync.use",
+        },
+    },
+    "data_entry": {
+        "name_en": "Data entry operator",
+        "name_gu": "ડેટા એન્ટ્રી ઓપરેટર",
+        "permissions": _READ | {"employee.write", "service.write", "form.fill", "sync.use"},
+    },
+    "teacher": {
+        "name_en": "Teacher",
+        "name_gu": "શિક્ષક",
+        "permissions": {"school.read", "form.read", "form.fill", "document.generate"},
+    },
+    "viewer": {"name_en": "Viewer", "name_gu": "દર્શક", "permissions": _READ},
+}
+
+
+def role_permissions(role: str, custom_roles: dict[str, list[str]] | None = None) -> frozenset[str]:
+    if custom_roles and role in custom_roles:
+        return frozenset(p for p in custom_roles[role] if p in PERMISSIONS)
+    spec = BUILTIN_ROLES.get(role)
+    return frozenset(spec["permissions"]) if spec else frozenset()

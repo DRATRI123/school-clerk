@@ -1,0 +1,137 @@
+"""Which entities synchronise, how they serialise, and their conflict policy."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from dataclasses import dataclass
+from decimal import Decimal
+
+from sqlalchemy import Date, DateTime, Numeric, Uuid, inspect
+
+from app.core import crypto
+from app.models import (
+    CustomFieldDefinition,
+    DocumentTemplate,
+    Employee,
+    FormDefinition,
+    FormSubmission,
+    FormulaDefinition,
+    School,
+    ServiceEvent,
+)
+
+SYSTEM_FIELDS = {"id", "tenant_id", "workspace_id", "version", "created_at", "updated_at", "updated_by", "deleted_at"}
+
+
+@dataclass(frozen=True)
+class EntitySpec:
+    name: str
+    model: type
+    # merge: concurrent edits to *different* fields merge automatically.
+    # strict: any concurrent server change needs explicit human resolution
+    #         (financial, service and pension data).
+    policy: str = "merge"
+    sensitive: frozenset[str] = frozenset()
+    # fields that need extra permission to change
+    guarded: dict | None = None
+
+    @property
+    def fields(self) -> list[str]:
+        return [c.key for c in inspect(self.model).column_attrs if c.key not in SYSTEM_FIELDS]
+
+    def column_type(self, field: str):
+        return inspect(self.model).columns[field].type
+
+
+EMPLOYEE_FINANCIAL = {"basic_pay", "pay_level", "grade_pay", "pension_scheme", "gpf_number", "pran"}
+
+ENTITIES: dict[str, EntitySpec] = {
+    s.name: s
+    for s in [
+        EntitySpec("school", School),
+        EntitySpec(
+            "employee",
+            Employee,
+            sensitive=frozenset({"aadhaar", "pan", "bank_account_number"}),
+            guarded={
+                **{f: "employee.financial.write" for f in EMPLOYEE_FINANCIAL},
+                **{f: "employee.sensitive.write" for f in ("aadhaar", "pan", "bank_account_number")},
+            },
+        ),
+        EntitySpec("service_event", ServiceEvent, policy="strict"),
+        EntitySpec("custom_field", CustomFieldDefinition),
+        EntitySpec("form_definition", FormDefinition),
+        EntitySpec("form_submission", FormSubmission),
+        EntitySpec("formula_definition", FormulaDefinition, policy="strict"),
+        EntitySpec("document_template", DocumentTemplate),
+    ]
+}
+
+ENTITY_PERMISSIONS = {
+    "school": ("school.read", "school.write"),
+    "employee": ("employee.read", "employee.write"),
+    "service_event": ("service.read", "service.write"),
+    "custom_field": ("form.read", "form.design"),
+    "form_definition": ("form.read", "form.design"),
+    "form_submission": ("form.read", "form.fill"),
+    "formula_definition": ("form.read", "formula.manage"),
+    "document_template": ("form.read", "document.template"),
+}
+
+
+def to_json(value):
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, (dt.datetime, dt.date)):
+        return value.isoformat()
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    return value
+
+
+def from_json(spec: EntitySpec, field: str, value):
+    if value is None:
+        return None
+    t = spec.column_type(field)
+    if isinstance(t, DateTime):
+        return dt.datetime.fromisoformat(value) if isinstance(value, str) else value
+    if isinstance(t, Date):
+        return dt.date.fromisoformat(value) if isinstance(value, str) else value
+    if isinstance(t, Numeric):
+        return Decimal(str(value))
+    if isinstance(t, Uuid):
+        return uuid.UUID(str(value)) if not isinstance(value, uuid.UUID) else value
+    return value
+
+
+def serialize(spec: EntitySpec, obj, *, include_sensitive: bool = True) -> dict:
+    data = {
+        "id": str(obj.id),
+        "version": obj.version,
+        "updated_at": to_json(obj.updated_at),
+        "deleted_at": to_json(obj.deleted_at),
+    }
+    for f in spec.fields:
+        if f in spec.sensitive and not include_sensitive:
+            continue
+        data[f] = to_json(getattr(obj, f))
+    return data
+
+
+def protect(spec: EntitySpec, data: dict) -> dict:
+    """Encrypt sensitive values before storing a snapshot (revisions, conflicts)."""
+    return {k: (crypto.encrypt(v) if k in spec.sensitive and isinstance(v, str) else v) for k, v in data.items()}
+
+
+def reveal(spec: EntitySpec, data: dict, *, include_sensitive: bool) -> dict:
+    out = {}
+    for k, v in data.items():
+        if k in spec.sensitive:
+            if not include_sensitive:
+                out[k] = crypto.mask(crypto.decrypt(v)) if isinstance(v, str) else v
+                continue
+            out[k] = crypto.decrypt(v) if isinstance(v, str) else v
+        else:
+            out[k] = v
+    return out
