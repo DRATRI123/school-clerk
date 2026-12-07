@@ -48,6 +48,10 @@ PERMISSIONS = {
     "attendance.write": "Mark daily student attendance",
     "register.read": "View the inward/outward register",
     "register.write": "Enter inward/outward register entries",
+    "salary.read": "View salary runs, pay slips and statements",
+    "salary.write": "Prepare salary and arrear runs (inputs, overrides)",
+    "salary.check": "Check and lock salary runs prepared by others",
+    "salary.rules.manage": "Edit and approve salary packs (pay matrix, allowances, deductions)",
     "audit.read": "View audit log",
     "member.manage": "Manage users and roles",
     "settings.manage": "Manage workspace settings",
@@ -96,6 +100,8 @@ BUILTIN_ROLES: dict[str, dict] = {
             "file.write",
             "workflow.act",
             "report.design",
+            "salary.read",
+            "salary.write",
         },
     },
     "clerk": {
@@ -127,6 +133,8 @@ BUILTIN_ROLES: dict[str, dict] = {
             "certificate.issue",
             "attendance.write",
             "register.write",
+            "salary.read",
+            "salary.write",
         },
     },
     "data_entry": {

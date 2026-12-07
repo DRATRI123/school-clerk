@@ -1,7 +1,7 @@
 """school administration students certificates attendance registers
 
 Revision ID: 599592029083
-Revises: 7f075c042523
+Revises: 0013930ac716
 Create Date: 2026-12-07 15:33:14.480398
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = '599592029083'
-down_revision: Union[str, Sequence[str], None] = '7f075c042523'
+down_revision: Union[str, Sequence[str], None] = '0013930ac716'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -1,7 +1,7 @@
 """workflow definitions instances tasks notifications
 
 Revision ID: d624a21f30c3
-Revises: 7f075c042523
+Revises: f84472e905e2
 Create Date: 2026-12-07 15:32:41.943313
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'd624a21f30c3'
-down_revision: Union[str, Sequence[str], None] = '7f075c042523'
+down_revision: Union[str, Sequence[str], None] = 'f84472e905e2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

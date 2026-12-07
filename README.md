@@ -5,8 +5,10 @@ automation for school clerks, headmasters, accountants and educational trusts.
 It starts with Gujarat and is built so other States can be added. It works offline
 on the desktop and syncs to the cloud.
 
-> **Status:** Phase 1 (core platform), most of Phase 2 (web UI) and the first Phase 3
-> modules (pension and retirement, leave) are done. Salary and the desktop shell come next. See [docs/ROADMAP.md](docs/ROADMAP.md)
+> **Status:** Phase 1 (core platform), most of Phase 2 (web UI) and first versions of
+> all Phase 3 domain modules (pension, leave, salary, school administration, reports,
+> document management, workflow) are done. Sample government rules ship as drafts
+> marked VERIFY. The desktop shell and Phase 4 (payments, Android) come next. See [docs/ROADMAP.md](docs/ROADMAP.md)
 > for the part-by-part status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for
 > the design.
 
@@ -26,7 +28,7 @@ on the desktop and syncs to the cloud.
   (`employee.date_of_birth` etc.) with mapping checks.
 * **Multi-tenant SaaS core.** Individual, school, organisation and professional
   accounts. Tenant and workspace isolation is enforced in the ORM for every query,
-  including subqueries. 8 roles and 32 permissions, school-scoped staff, plan limits,
+  including subqueries. 8 roles and 53 permissions, school-scoped staff, plan limits,
   and product-owner administration kept separate from customer administration.
 * **Offline-first sync.** Client-generated UUIDs, an outbox, idempotent push,
   incremental pull, tombstones, field-level conflict detection, strict review for
@@ -62,6 +64,30 @@ on the desktop and syncs to the cloud.
   yearly leave register, and the earned-leave balance feeds pension leave encashment.
   The bundled **sample Gujarat leave policy** is a draft to be checked against the
   Gujarat Civil Services (Leave) Rules before approval.
+* **Salary.** A **salary pack** (pay matrix, allowance and deduction heads as safe
+  formulas with per-head rounding; approved before use, frozen once approved). Monthly
+  salary runs per school with no-pay days from approved EOL, overrides with a reason,
+  check by a second person and lock; arrear runs (revised minus drawn, head by head);
+  register, pay bill (net in words), pay slip, annual statement and XLSX export;
+  increment helper that posts a submitted service-book entry. Sample pack is a DRAFT
+  with every value marked VERIFY.
+* **School administration.** Student master (GR number unique per school, date of
+  birth in Gujarati and English words, encrypted Aadhaar), academic years, General
+  Register with XLSX export, leaving / bonafide / character certificates (numbered,
+  frozen snapshots, duplicates marked, PDF or Word template), daily attendance with a
+  monthly register, and an inward/outward register.
+* **Reports.** Visual report builder over every entity, compiled onto the same
+  tenant-, permission- and school-scoped queries as the rest of the app (no SQL from
+  users); filters with relative dates and parameters, group subtotals in Decimal,
+  charts, saved reports, XLSX/PDF export, and universal search.
+* **Files.** Uploads with versions through a local or S3-compatible storage driver,
+  type detection from the bytes, size limits, safe names, inline previews, audited
+  downloads, retention policies with a past-retention report (never auto-deletes),
+  and attachments on service-book entries.
+* **Workflow.** Multi-step approval definitions as data (roles, conditions written as
+  formulas, SLA days; approved before use), task inbox with overdue flags, send-back,
+  maker-checker, in-app notifications with a bell, and completion hooks per record
+  type (form submissions wired).
 * **Web app (Gujarati first, English toggle, light/dark).** Sign-up and login with
   MFA, workspace switcher, command palette (Ctrl+K), dashboard with upcoming
   retirements, employee list/profile/edit with masked sensitive fields, service book
@@ -82,7 +108,7 @@ pip install -e ".[dev,pdf]"
 python -m playwright install chromium          # only needed for PDF output
 uvicorn app.asgi:app --reload                  # SQLite in ./data by default
 # API docs: http://localhost:8000/api/docs
-pytest -q                                      # 93 tests
+pytest -q                                      # 152 tests
 SCP_TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost/db pytest -q   # same suite on PostgreSQL
 ```
 
@@ -123,6 +149,11 @@ backend/app/formula     formula language (lexer, parser, evaluator, functions, a
 backend/app/forms       form schema, master-field catalogue, computation engine
 backend/app/pension     rule-pack schema, case engine, service-book summary, sample pack
 backend/app/leave       leave-policy schema, ledger (credits, lapse, debits), sample policy
+backend/app/salary      salary-pack schema, bill engine, runs, arrears, increments, sample pack
+backend/app/school_admin  dates in words, certificate layouts
+backend/app/reports     declarative query model, compiler, outputs
+backend/app/files       upload validation (type sniffing, names), retention sample
+backend/app/workflow    definitions, engine, completion hooks, notifier
 backend/app/sync        RecordService (single write path), sync registry, offline client
 backend/app/documents   DOCX / XLSX / PDF renderers, Gujarati fonts (SIL OFL)
 backend/app/api         FastAPI routers

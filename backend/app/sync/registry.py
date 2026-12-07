@@ -30,6 +30,9 @@ from app.models import (
     ReportDefinition,
     RetentionPolicy,
     RulePack,
+    SalaryLine,
+    SalaryPack,
+    SalaryRun,
     School,
     ServiceEvent,
     StoredFile,
@@ -195,6 +198,30 @@ ENTITIES: dict[str, EntitySpec] = {
             school_scoped=True,
             unique=(("school_id", "direction", "register_year", "serial_number"),),
         ),
+        EntitySpec(
+            "salary_pack",
+            SalaryPack,
+            policy="strict",
+            guarded={f: "salary.rules.manage" for f in ("status", "approved_by", "approved_at", "approval_note")},
+            locked_when=("status", frozenset({"approved", "retired"})),
+        ),
+        EntitySpec(
+            "salary_run",
+            SalaryRun,
+            policy="strict",
+            guarded={
+                f: "salary.check"
+                for f in ("status", "checked_by", "checked_at", "check_note", "locked_by", "locked_at")
+            },
+            locked_when=("status", frozenset({"checked", "locked"})),
+        ),
+        EntitySpec(
+            "salary_line",
+            SalaryLine,
+            policy="strict",
+            guarded={"status": "salary.check"},
+            locked_when=("status", frozenset({"frozen"})),
+        ),
     ]
 }
 
@@ -226,6 +253,9 @@ ENTITY_PERMISSIONS = {
     "student_certificate": ("student.read", "certificate.issue"),
     "attendance_day": ("student.read", "attendance.write"),
     "correspondence": ("register.read", "register.write"),
+    "salary_pack": ("salary.read", "salary.rules.manage"),
+    "salary_run": ("salary.read", "salary.write"),
+    "salary_line": ("salary.read", "salary.write"),
 }
 
 MODEL_SPECS = {s.model: s for s in ENTITIES.values()}

@@ -1,7 +1,7 @@
 """report definitions
 
 Revision ID: 0013930ac716
-Revises: 7f075c042523
+Revises: d624a21f30c3
 Create Date: 2026-12-07 15:33:04.843135
 
 """
@@ -13,7 +13,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = '0013930ac716'
-down_revision: Union[str, Sequence[str], None] = '7f075c042523'
+down_revision: Union[str, Sequence[str], None] = 'd624a21f30c3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
