@@ -17,6 +17,8 @@ from app.models import (
     FormDefinition,
     FormSubmission,
     FormulaDefinition,
+    PensionCase,
+    RulePack,
     School,
     ServiceEvent,
 )
@@ -39,6 +41,13 @@ class EntitySpec:
     # the server changed any field of this group, a human must decide, so that e.g.
     # basic_pay and pay_level are never merged from two different pay fixations.
     strict_fields: frozenset[str] = frozenset()
+    # (field, values): a record whose field holds one of these values is frozen.
+    # It can only change through an explicit API transition (e.g. reopening a
+    # verified pension case), never by a plain edit or a sync push.
+    locked_when: tuple[str, frozenset[str]] | None = None
+
+    def is_locked(self, obj) -> bool:
+        return self.locked_when is not None and getattr(obj, self.locked_when[0]) in self.locked_when[1]
 
     @property
     def fields(self) -> list[str]:
@@ -70,6 +79,20 @@ ENTITIES: dict[str, EntitySpec] = {
         EntitySpec("form_submission", FormSubmission),
         EntitySpec("formula_definition", FormulaDefinition, policy="strict"),
         EntitySpec("document_template", DocumentTemplate),
+        EntitySpec(
+            "rule_pack",
+            RulePack,
+            policy="strict",
+            guarded={f: "pension.rules.approve" for f in ("status", "approved_by", "approved_at", "approval_note")},
+            locked_when=("status", frozenset({"approved", "retired"})),
+        ),
+        EntitySpec(
+            "pension_case",
+            PensionCase,
+            policy="strict",
+            guarded={f: "pension.verify" for f in ("status", "verified_by", "verified_at")},
+            locked_when=("status", frozenset({"verified"})),
+        ),
     ]
 }
 
@@ -82,6 +105,8 @@ ENTITY_PERMISSIONS = {
     "form_submission": ("form.read", "form.fill"),
     "formula_definition": ("form.read", "formula.manage"),
     "document_template": ("form.read", "document.template"),
+    "rule_pack": ("pension.read", "pension.rules.manage"),
+    "pension_case": ("pension.read", "pension.write"),
 }
 
 

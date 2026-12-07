@@ -10,6 +10,7 @@ from app.models.domain import (  # noqa: F401
     ServiceEvent,
     Syncable,
 )
+from app.models.pension import PensionCase, RulePack  # noqa: F401
 from app.models.sync import (  # noqa: F401
     AuditEvent,
     ChangeLog,

@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   FileSpreadsheet,
   FileText,
+  Landmark,
   LayoutDashboard,
   type LucideIcon,
   ScrollText,
@@ -15,6 +16,7 @@ import type { Key } from "@/lib/i18n";
 export const NAV: { href: string; label: Key; icon: LucideIcon; perm?: string }[] = [
   { href: "/dashboard/", label: "dashboard", icon: LayoutDashboard },
   { href: "/employees/", label: "employees", icon: Users, perm: "employee.read" },
+  { href: "/pension/", label: "pension", icon: Landmark, perm: "pension.read" },
   { href: "/forms/", label: "forms", icon: FileSpreadsheet, perm: "form.read" },
   { href: "/formulas/", label: "formulas", icon: Sigma },
   { href: "/documents/", label: "documents", icon: FileText, perm: "document.generate" },

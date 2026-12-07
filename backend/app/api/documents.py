@@ -80,6 +80,7 @@ class GenerateIn(BaseModel):
     employee_id: uuid.UUID | None = None
     school_id: uuid.UUID | None = None
     submission_id: uuid.UUID | None = None
+    pension_case_id: uuid.UUID | None = None
     extra: dict = Field(default_factory=dict)
     title: str | None = Field(None, max_length=300)
     document_number: str | None = Field(None, max_length=100)
@@ -95,6 +96,21 @@ def generate(body: GenerateIn, ctx: WorkspaceContext = Depends(workspace_context
     if body.submission_id:
         sub: FormSubmission = svc.get("form_submission", body.submission_id)
         context["form"] = {**(sub.values or {}), **(sub.computed or {})}
+    if body.pension_case_id:
+        case = svc.get("pension_case", body.pension_case_id)
+        computed = case.computed or {}
+        # {{pension.pension}}, {{pension.retirement_gratuity|words}}, {{pension.rule_pack.name_gu}}, ...
+        context["pension"] = {
+            **(computed.get("values") or {}),
+            "status": case.status,
+            "verified_at": case.verified_at.isoformat() if case.verified_at else None,
+            "rule_pack": computed.get("rule_pack") or {},
+            "checklist": computed.get("checklist") or [],
+            "notice_gu": computed.get("notice_gu"),
+            "notice_en": computed.get("notice_en"),
+        }
+        if not body.employee_id:
+            context.update(master_context(ctx, case.employee_id, body.school_id))
     context["extra"] = body.extra
     context["today"] = dt.date.today().isoformat()
     context["document_number"] = body.document_number
@@ -119,7 +135,7 @@ def generate(body: GenerateIn, ctx: WorkspaceContext = Depends(workspace_context
     doc = GeneratedDocument(
         template_id=tpl.id,
         template_version=tpl.version,
-        employee_id=body.employee_id,
+        employee_id=body.employee_id or (case.employee_id if body.pension_case_id else None),
         format=body.format,
         title=body.title or tpl.name_en,
         data_snapshot=snapshot,

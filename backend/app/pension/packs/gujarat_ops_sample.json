@@ -1,0 +1,84 @@
+{
+  "key": "gj_ops_superannuation",
+  "name_en": "Gujarat – Old Pension Scheme (GPF), superannuation — SAMPLE, verify before approval",
+  "name_gu": "ગુજરાત – જૂની પેન્શન યોજના (જી.પી.એફ.), વયનિવૃત્તિ — નમૂનો, મંજૂરી પહેલાં ચકાસો",
+  "scheme": "OPS",
+  "state": "GJ",
+  "effective_from": "2016-01-01",
+  "definition": {
+    "description_en": "Starting point for a Gujarat OPS rule pack. Structure follows the Gujarat Civil Services (Pension) Rules, 2002. Every parameter must be checked against the Rules and the latest GRs by the person who approves this pack; references marked VERIFY are placeholders.",
+    "description_gu": "ગુજરાત જૂની પેન્શન યોજનાના નિયમ-સંગ્રહ માટેનો પ્રારંભિક નમૂનો. ગુજરાત મુલકી સેવા (પેન્શન) નિયમો, ૨૦૦૨ મુજબ રચના. મંજૂર કરનારે દરેક પરિમાણ નિયમો અને તાજા ઠરાવો સાથે ચકાસવું; VERIFY વાળા સંદર્ભો ફક્ત જગ્યા રાખવા માટે છે.",
+    "disclaimer_en": "Sample values. Not verified against current Government Resolutions.",
+    "disclaimer_gu": "નમૂનાની કિંમતો. વર્તમાન સરકારી ઠરાવો સાથે ચકાસાયેલ નથી.",
+    "references": [
+      {"code": "GCS (Pension) Rules, 2002", "title": "Gujarat Civil Services (Pension) Rules, 2002"},
+      {"code": "VERIFY: pay-revision / pension GR", "title": "Latest GR on pension, gratuity ceiling and minimum pension"}
+    ],
+    "service": {
+      "non_qualifying_events": ["leave:eol", "leave:extraordinary", "suspension", "unauthorised_absence", "break_in_service"],
+      "count_unapproved_entries": false
+    },
+    "parameters": [
+      {"key": "superannuation_age", "type": "number", "value": 58, "label_en": "Superannuation age", "label_gu": "વયનિવૃત્તિ ઉંમર", "reference": "VERIFY: GCS (General Conditions of Service) Rules — age of retirement"},
+      {"key": "min_qualifying_service_years", "type": "number", "value": 10, "label_en": "Minimum qualifying service for pension (years)", "label_gu": "પેન્શન માટે લઘુતમ લાયક સેવા (વર્ષ)", "reference": "VERIFY"},
+      {"key": "full_pension_service_years", "type": "number", "value": 20, "label_en": "Qualifying service for full pension (years)", "label_gu": "પૂર્ણ પેન્શન માટે લાયક સેવા (વર્ષ)", "reference": "VERIFY", "note": "Older rules used 33 years. Set the value your applicable GR prescribes."},
+      {"key": "pension_percent", "type": "percentage", "value": 50, "label_en": "Pension as % of emoluments", "label_gu": "વેતનના % પેન્શન", "reference": "VERIFY"},
+      {"key": "minimum_pension", "type": "currency", "value": 9000, "label_en": "Minimum pension (₹/month)", "label_gu": "લઘુતમ પેન્શન (₹/માસ)", "reference": "VERIFY"},
+      {"key": "family_pension_percent", "type": "percentage", "value": 30, "label_en": "Family pension as % of pay", "label_gu": "કુટુંબ પેન્શન (% પગાર)", "reference": "VERIFY"},
+      {"key": "commutation_max_percent", "type": "percentage", "value": 40, "label_en": "Maximum commutation (%)", "label_gu": "મહત્તમ રૂપાંતર (%)", "reference": "VERIFY"},
+      {"key": "gratuity_min_service_years", "type": "number", "value": 5, "label_en": "Minimum service for retirement gratuity (years)", "label_gu": "ગ્રેચ્યુઇટી માટે લઘુતમ સેવા (વર્ષ)", "reference": "VERIFY"},
+      {"key": "gratuity_max_half_years", "type": "number", "value": 66, "label_en": "Gratuity: maximum six-monthly periods", "label_gu": "ગ્રેચ્યુઇટી: મહત્તમ છ-માસિક ગાળા", "reference": "VERIFY", "note": "66 half-years × ¼ = 16½ months' emoluments"},
+      {"key": "gratuity_ceiling", "type": "currency", "value": 2000000, "label_en": "Gratuity ceiling (₹)", "label_gu": "ગ્રેચ્યુઇટી મહત્તમ મર્યાદા (₹)", "reference": "VERIFY: latest GR"},
+      {"key": "leave_encashment_max_days", "type": "number", "value": 300, "label_en": "Leave encashment: maximum days", "label_gu": "રજા રોકડ: મહત્તમ દિવસ", "reference": "VERIFY"}
+    ],
+    "inputs": [
+      {"key": "date_of_birth", "type": "date", "source": "employee.date_of_birth", "source_mode": "live", "required": true, "label_en": "Date of birth", "label_gu": "જન્મ તારીખ"},
+      {"key": "appointment_date", "type": "date", "source": "service.first_appointment_date", "required": true, "label_en": "Date of first appointment", "label_gu": "પ્રથમ નિમણૂક તારીખ", "note": "Taken from the first approved appointment/joining entry of the service book."},
+      {"key": "non_qualifying_days", "type": "number", "source": "service.non_qualifying_days", "source_mode": "live", "label_en": "Non-qualifying service (days, from service book)", "label_gu": "બિન-લાયક સેવા (દિવસ, સેવાપોથી મુજબ)"},
+      {"key": "actual_retirement_date", "type": "date", "label_en": "Actual date of retirement (if not superannuation)", "label_gu": "વાસ્તવિક નિવૃત્તિ તારીખ (વયનિવૃત્તિ સિવાય)"},
+      {"key": "last_emoluments", "type": "currency", "source": "employee.basic_pay", "required": true, "label_en": "Last emoluments (basic pay, ₹/month)", "label_gu": "છેલ્લું વેતન (મૂળ પગાર, ₹/માસ)"},
+      {"key": "average_emoluments", "type": "currency", "label_en": "Average emoluments of last 10 months (₹, if beneficial)", "label_gu": "છેલ્લા ૧૦ માસનું સરેરાશ વેતન (₹, લાભદાયી હોય તો)"},
+      {"key": "da_percent", "type": "percentage", "required": true, "label_en": "Dearness allowance on the date of retirement (%)", "label_gu": "નિવૃત્તિ તારીખે મોંઘવારી ભથ્થું (%)"},
+      {"key": "earned_leave_days", "type": "number", "default": 0, "label_en": "Earned leave balance (days)", "label_gu": "પ્રાપ્ત રજા બાકી (દિવસ)"},
+      {"key": "commutation_percent", "type": "percentage", "default": 0, "label_en": "Pension to commute (%)", "label_gu": "રૂપાંતર કરવાનું પેન્શન (%)"},
+      {"key": "commutation_factor", "type": "decimal", "label_en": "Commutation factor (from the table, age next birthday)", "label_gu": "રૂપાંતર પરિબળ (કોષ્ટક મુજબ, આગામી જન્મદિને ઉંમર)", "reference": "VERIFY: commutation table in force"}
+    ],
+    "rules": [
+      {"key": "retirement_date", "type": "date", "headline": true, "formula": "RETIREMENT_DATE(date_of_birth, superannuation_age, \"MONTH_END\")", "label_en": "Date of superannuation", "label_gu": "વયનિવૃત્તિ તારીખ", "reference": "VERIFY", "note": "Last day of the month in which the age is reached; born on the 1st → last day of the previous month."},
+      {"key": "service_end_date", "type": "date", "formula": "COALESCE(actual_retirement_date, retirement_date)", "label_en": "Service counted up to", "label_gu": "સેવા ગણતરી તારીખ સુધી"},
+      {"key": "gross_service_days", "type": "number", "formula": "DATEDIFF(appointment_date, service_end_date) + 1", "label_en": "Gross service (days)", "label_gu": "કુલ સેવા (દિવસ)"},
+      {"key": "gross_service", "type": "text", "formula": "SERVICE_PERIOD(appointment_date, service_end_date, TRUE, \"gu\")", "label_en": "Gross service", "label_gu": "કુલ સેવા"},
+      {"key": "qualifying_service_days", "type": "number", "formula": "gross_service_days - COALESCE(non_qualifying_days, 0)", "label_en": "Qualifying service (days)", "label_gu": "લાયક સેવા (દિવસ)"},
+      {"key": "qualifying_months", "type": "number", "formula": "FLOOR(qualifying_service_days / 30.4375)", "label_en": "Qualifying service (completed months)", "label_gu": "લાયક સેવા (પૂર્ણ માસ)", "note": "Day-count approximation; override with the month count from the verified service book where it differs."},
+      {"key": "qualifying_half_years", "type": "number", "formula": "FLOOR(qualifying_months / 6) + IF(MOD(qualifying_months, 6) >= 3, 1, 0)", "label_en": "Completed six-monthly periods", "label_gu": "પૂર્ણ છ-માસિક ગાળા", "reference": "VERIFY", "note": "A fraction of three months or more is treated as a completed half-year."},
+      {"key": "qualifying_years", "type": "decimal", "precision": 1, "headline": true, "formula": "qualifying_half_years / 2", "label_en": "Qualifying service (years)", "label_gu": "લાયક સેવા (વર્ષ)"},
+      {"key": "pension_eligible", "type": "yes_no", "formula": "qualifying_years >= min_qualifying_service_years", "label_en": "Eligible for pension", "label_gu": "પેન્શન માટે લાયક"},
+      {"key": "pension_base", "type": "currency", "precision": 0, "formula": "MAX(last_emoluments, COALESCE(average_emoluments, 0))", "label_en": "Emoluments for pension", "label_gu": "પેન્શન માટેનું વેતન"},
+      {"key": "pension", "type": "currency", "precision": 0, "headline": true, "formula": "IF(pension_eligible, MAX(minimum_pension, ROUND(pension_base * pension_percent / 100 * MIN(1, qualifying_years / full_pension_service_years))), 0)", "label_en": "Pension (₹/month)", "label_gu": "પેન્શન (₹/માસ)", "reference": "VERIFY"},
+      {"key": "commuted_pension", "type": "currency", "precision": 0, "formula": "ROUND(pension * MIN(COALESCE(commutation_percent, 0), commutation_max_percent) / 100)", "label_en": "Commuted portion of pension (₹/month)", "label_gu": "રૂપાંતરિત પેન્શન (₹/માસ)"},
+      {"key": "commutation_value", "type": "currency", "precision": 0, "headline": true, "formula": "ROUND(commuted_pension * 12 * COALESCE(commutation_factor, 0))", "label_en": "Commuted value (lump sum, ₹)", "label_gu": "રૂપાંતર રકમ (એકસામટી, ₹)"},
+      {"key": "reduced_pension", "type": "currency", "precision": 0, "formula": "pension - commuted_pension", "label_en": "Pension after commutation (₹/month)", "label_gu": "રૂપાંતર બાદ પેન્શન (₹/માસ)"},
+      {"key": "gratuity_emoluments", "type": "currency", "precision": 0, "formula": "ROUND(last_emoluments * (1 + da_percent / 100))", "label_en": "Emoluments for gratuity (pay + DA)", "label_gu": "ગ્રેચ્યુઇટી માટે વેતન (પગાર + મોં.ભ.)", "reference": "VERIFY"},
+      {"key": "retirement_gratuity", "type": "currency", "precision": 0, "headline": true, "formula": "IF(qualifying_years >= gratuity_min_service_years, MIN(gratuity_ceiling, ROUND(gratuity_emoluments * MIN(qualifying_half_years, gratuity_max_half_years) / 4)), 0)", "label_en": "Retirement gratuity (₹)", "label_gu": "નિવૃત્તિ ગ્રેચ્યુઇટી (₹)", "reference": "VERIFY"},
+      {"key": "family_pension", "type": "currency", "precision": 0, "formula": "MAX(minimum_pension, ROUND(last_emoluments * family_pension_percent / 100))", "label_en": "Family pension (₹/month)", "label_gu": "કુટુંબ પેન્શન (₹/માસ)", "reference": "VERIFY"},
+      {"key": "leave_encashment", "type": "currency", "precision": 0, "headline": true, "formula": "ROUND(gratuity_emoluments / 30 * MIN(COALESCE(earned_leave_days, 0), leave_encashment_max_days))", "label_en": "Leave encashment (₹)", "label_gu": "રજા રોકડ રૂપાંતર (₹)", "reference": "VERIFY"},
+      {"key": "total_lump_sum", "type": "currency", "precision": 0, "headline": true, "formula": "commutation_value + retirement_gratuity + leave_encashment", "label_en": "Total lump sum (₹)", "label_gu": "કુલ એકસામટી રકમ (₹)"}
+    ],
+    "checklist": [
+      {"key": "service_book", "label_en": "Service book, complete and attested", "label_gu": "સેવાપોથી, પૂર્ણ અને પ્રમાણિત"},
+      {"key": "service_verification", "required_if": "service.pending_entries > 0", "label_en": "Approval of pending service-book entries", "label_gu": "બાકી સેવાપોથી નોંધોની મંજૂરી"},
+      {"key": "pension_forms", "label_en": "Pension application forms, signed", "label_gu": "પેન્શન અરજી ફોર્મ, સહી સાથે"},
+      {"key": "birth_proof", "label_en": "Proof of date of birth", "label_gu": "જન્મ તારીખનો પુરાવો"},
+      {"key": "nominations", "label_en": "Nominations for gratuity and family pension", "label_gu": "ગ્રેચ્યુઇટી અને કુટુંબ પેન્શન માટે નામાંકન"},
+      {"key": "family_details", "label_en": "Family details", "label_gu": "કુટુંબની વિગત"},
+      {"key": "photos_signatures", "label_en": "Joint photographs and specimen signatures", "label_gu": "સંયુક્ત ફોટા અને નમૂનાની સહી"},
+      {"key": "bank_details", "label_en": "Bank account details for pension", "label_gu": "પેન્શન માટે બેંક ખાતાની વિગત"},
+      {"key": "last_pay_certificate", "label_en": "Last pay certificate (LPC)", "label_gu": "છેલ્લા પગારનું પ્રમાણપત્ર (એલ.પી.સી.)"},
+      {"key": "no_dues", "label_en": "No-dues certificate", "label_gu": "કોઈ લેણું બાકી નથીનું પ્રમાણપત્ર"},
+      {"key": "no_inquiry", "label_en": "Certificate of no departmental / judicial proceedings", "label_gu": "ખાતાકીય / ન્યાયિક કાર્યવાહી ન હોવાનું પ્રમાણપત્ર"},
+      {"key": "commutation_application", "required_if": "COALESCE(commutation_percent, 0) > 0", "label_en": "Commutation application", "label_gu": "પેન્શન રૂપાંતર અરજી"},
+      {"key": "leave_encashment_sanction", "required_if": "COALESCE(earned_leave_days, 0) > 0", "label_en": "Leave encashment sanction", "label_gu": "રજા રોકડ મંજૂરી"}
+    ],
+    "retirement_date_rule": "retirement_date"
+  }
+}

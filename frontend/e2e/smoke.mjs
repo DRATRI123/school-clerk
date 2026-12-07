@@ -46,6 +46,38 @@ try {
   await page.getByText("સુરેશ મહેતા").first().waitFor();
   await shot("02-employee");
 
+  const employeeUrl = page.url();
+
+  step("pension: import sample rule pack, approve, open case");
+  await page.goto(`${base}/pension/`);
+  await page.getByRole("tab", { name: "નિયમ-સંગ્રહ" }).click();
+  await page.getByTestId("import-sample").click();
+  await page.waitForURL("**/pension/pack/?id=*");
+  await page.getByText("ડ્રાફ્ટ નિયમ-સંગ્રહ").first().waitFor();
+  await page.getByTestId("try-pack").waitFor();
+  await page.getByTestId("approve-pack").click();
+  await page.getByRole("dialog").locator("textarea").fill("Checked against GCS (Pension) Rules 2002 — e2e");
+  await page.getByTestId("confirm-approve").click();
+  await page.getByText("Checked against GCS").waitFor();
+  await shot("09-rule-pack");
+  await page.goto(employeeUrl);
+  await page.getByRole("button", { name: "પેન્શન કેસ શરૂ કરો" }).click();
+  await page.waitForURL("**/pension/case/?id=*");
+  await page.getByTestId("input-da_percent").fill("58");
+  await page.getByTestId("save-inputs").click();
+  await page.getByTestId("value-pension").getByText("28,050").waitFor();
+  assert.equal(await page.getByTestId("value-retirement_date").innerText(), "31/03/2026");
+  step("pension: override with reason recalculates");
+  await page.getByTestId("row-qualifying_months").locator("xpath=..").getByRole("button", { name: "હાથથી બદલો" }).click();
+  await page.getByRole("dialog").locator("input").fill("120");
+  await page.getByRole("dialog").locator("textarea").fill("Verified service book total");
+  await page.getByRole("dialog").getByRole("button", { name: "સાચવો" }).click();
+  await page.getByTestId("value-pension").getByText("14,025").waitFor();
+  await shot("10-pension-case");
+  await page.goto(`${base}/pension/`);
+  await page.getByRole("tab", { name: "પેન્શન કેસ" }).click();
+  await page.locator("main").getByText("સુરેશ મહેતા").waitFor();
+
   step("formula playground");
   await page.goto(`${base}/formulas/`);
   await page.getByTestId("formula-result").waitFor();

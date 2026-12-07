@@ -149,10 +149,14 @@ class RecordService:
         self._after_write(spec, obj, "upsert", sorted(clean), source="api", base_version=0, fields=clean)
         return obj
 
-    def update(self, entity: str, record_id, fields: dict, *, expected_version: int | None = None):
+    def update(
+        self, entity: str, record_id, fields: dict, *, expected_version: int | None = None, unlock: bool = False
+    ):
         spec = spec_for(entity)
         self.actor.require(ENTITY_PERMISSIONS[entity][1])
         obj = self.get(entity, record_id)
+        if not unlock:
+            self._check_unlocked(spec, obj)
         if expected_version is not None and obj.version != expected_version:
             raise VersionConflict(
                 "Record was changed by someone else; reload and try again", details={"current_version": obj.version}
@@ -177,6 +181,7 @@ class RecordService:
         if entity == "employee":
             self.actor.require("employee.delete")
         obj = self.get(entity, record_id)
+        self._check_unlocked(spec, obj)
         if expected_version is not None and obj.version != expected_version:
             raise VersionConflict("Record was changed by someone else", details={"current_version": obj.version})
         base = obj.version
@@ -186,6 +191,15 @@ class RecordService:
         return obj
 
     # ---------------------------------------------------------- helpers ----
+    @staticmethod
+    def _check_unlocked(spec: EntitySpec, obj) -> None:
+        if spec.is_locked(obj):
+            field = spec.locked_when[0]
+            raise Forbidden(
+                f"This {spec.name.replace('_', ' ')} is {getattr(obj, field)} and can no longer be edited",
+                code="locked",
+            )
+
     def _clean(self, spec: EntitySpec, fields: dict, creating: bool = False) -> dict:
         allowed = set(spec.fields)
         unknown = set(fields) - allowed
@@ -348,6 +362,7 @@ class RecordService:
             raise Forbidden("Not permitted for this school")
         if ch.base_version > obj.version:
             raise ServiceError("base_version is ahead of the server", code="invalid_base_version")
+        self._check_unlocked(spec, obj)
 
         clean = self._clean(spec, {k: client_fields[k] for k in client_changed if k in client_fields})
         differing = self._changed(spec, obj, clean)

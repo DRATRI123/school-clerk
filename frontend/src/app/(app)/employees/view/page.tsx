@@ -1,9 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Pencil, Plus } from "lucide-react";
+import { CheckCircle2, Landmark, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -211,6 +211,32 @@ function History({ emp }: { emp: any }) {
   );
 }
 
+function PensionButton({ id }: { id: string }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const router = useRouter();
+  const cases = useQuery<{ id: string }[]>({ queryKey: ["pension-cases", id], queryFn: () => api("/pension/cases", { query: { employee_id: id } }) });
+  const start = useMutation({
+    mutationFn: () => api("/pension/cases", { method: "POST", body: { employee_id: id } }),
+    onSuccess: (c) => router.push(`/pension/case/?id=${c.id}`),
+    onError: (e) => toast(errorText(e), "danger"),
+  });
+  const existing = cases.data?.[0];
+  if (existing)
+    return (
+      <Link href={`/pension/case/?id=${existing.id}`}>
+        <Button variant="secondary">
+          <Landmark size={14} /> {t("pension")}
+        </Button>
+      </Link>
+    );
+  return (
+    <Button variant="secondary" onClick={() => start.mutate()} disabled={start.isPending || cases.isLoading}>
+      <Landmark size={14} /> {t("startCase")}
+    </Button>
+  );
+}
+
 function EmployeeView() {
   const id = useSearchParams().get("id")!;
   const { t, lang } = useI18n();
@@ -226,13 +252,16 @@ function EmployeeView() {
         title={(lang === "gu" ? e.name_gu : e.name_en) || e.name_en}
         sub={[lang === "gu" ? e.name_en : e.name_gu, e.employee_code, e.designation].filter(Boolean).join(" · ")}
         actions={
-          can("employee.write") && (
-            <Link href={`/employees/edit/?id=${id}`}>
-              <Button variant="secondary">
-                <Pencil size={14} /> {t("edit")}
-              </Button>
-            </Link>
-          )
+          <>
+            {can("pension.write") && <PensionButton id={id} />}
+            {can("employee.write") && (
+              <Link href={`/employees/edit/?id=${id}`}>
+                <Button variant="secondary">
+                  <Pencil size={14} /> {t("edit")}
+                </Button>
+              </Link>
+            )}
+          </>
         }
       />
       <Tabs<Tab>

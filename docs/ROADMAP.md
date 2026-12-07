@@ -53,12 +53,18 @@ Still to do in this phase:
 
 ## Phase 3 — Domain modules
 
-* **Pension and retirement (Part 11).** Retirement calendar, eligibility checklist,
-  qualifying service worksheet, LPC, gratuity and leave-encashment worksheets, pension
-  proposal pack, missing-document detection. Implemented as **rule packs**: versioned,
-  effective-dated sets of `FormulaDefinition`s, forms and templates per scheme
-  (GPF/OPS, NPS) and per State, with GR references, manual override with reason, and
-  approval. Nothing hard-coded.
+* **Pension and retirement (Part 11) — done (first version).** Rule packs (versioned,
+  effective-dated, per scheme and State, GR references, approval with maker-checker,
+  frozen once approved), pension case worksheet (qualifying service from the service
+  book, pension, commutation, gratuity, family pension, leave encashment), manual
+  override with mandatory reason and audit, document checklist with conditions and
+  missing-document detection, case verification by a second person (frozen; reopen
+  needs a reason), retirement calendar, `{{pension.*}}` values in Word templates.
+  API under `/api/v1/pension`, UI under Pension. **Still to do:** a verified Gujarat
+  rule pack (the bundled one is a sample marked VERIFY — see open question 1), NPS
+  pack, family-pension and death-in-service variants, a commutation table as data, a
+  ready-made proposal template pack (LPC, pension forms), and bulk case creation from
+  the calendar.
 * **Salary (Part 13).** Pay-matrix tables, salary register and bill, arrears,
   increments, annual statement, built on the formula engine with rounding policies.
 * **Leave (Part 14).** Configurable leave types, balances, applications, approval,
@@ -80,7 +86,9 @@ usage analytics, Android app, and multi-State rule packs beyond Gujarat.
 ## Open questions for the product owner
 
 1. Which pension schemes and GRs should the first Gujarat rule pack cover (Gujarat
-   Civil Services Pension Rules 2002 / NPS)? Who signs off the rule pack?
+   Civil Services Pension Rules 2002 / NPS)? Who signs off the rule pack? The
+   bundled sample needs these values confirmed: superannuation age, years for full
+   pension (20 or 33), minimum pension, gratuity ceiling, and the commutation table.
 2. Pricing for each plan (placeholders are seeded; edit via `/platform/plans`).
 3. Payment gateway preference (Razorpay is assumed).
 4. The specification text ended at Part 22. Are there further parts?

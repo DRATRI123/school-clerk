@@ -5,8 +5,8 @@ automation for school clerks, headmasters, accountants and educational trusts.
 It starts with Gujarat and is built so other States can be added. It works offline
 on the desktop and syncs to the cloud.
 
-> **Status:** Phase 1 (core platform backend) and most of Phase 2 (web UI) are done.
-> The desktop shell and the pension, salary and leave modules come next. See [docs/ROADMAP.md](docs/ROADMAP.md)
+> **Status:** Phase 1 (core platform), most of Phase 2 (web UI) and the first Phase 3
+> module (pension and retirement) are done. Salary, leave and the desktop shell come next. See [docs/ROADMAP.md](docs/ROADMAP.md)
 > for the part-by-part status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for
 > the design.
 
@@ -26,7 +26,7 @@ on the desktop and syncs to the cloud.
   (`employee.date_of_birth` etc.) with mapping checks.
 * **Multi-tenant SaaS core.** Individual, school, organisation and professional
   accounts. Tenant and workspace isolation is enforced in the ORM for every query,
-  including subqueries. 8 roles and 23 permissions, school-scoped staff, plan limits,
+  including subqueries. 8 roles and 28 permissions, school-scoped staff, plan limits,
   and product-owner administration kept separate from customer administration.
 * **Offline-first sync.** Client-generated UUIDs, an outbox, idempotent push,
   incremental pull, tombstones, field-level conflict detection, strict review for
@@ -39,6 +39,17 @@ on the desktop and syncs to the cloud.
   `{{basic_pay | words}}`, repeating rows). PDFs come out of headless Chromium with
   correctly shaped Gujarati in an embedded font, and Excel exports have Gujarati
   headers and Indian number grouping. Issued documents are immutable snapshots.
+* **Pension and retirement.** Rules live in **rule packs**: parameters (age, rates,
+  ceilings with GR references), inputs auto-filled from the employee and the service
+  book, formulas, and a document checklist with "required if" conditions. A pack must
+  be approved (by someone other than its last editor) before it can be used, and an
+  approved pack is frozen; changes need a new version. Each case is a worksheet:
+  qualifying service from the service book (EOL, suspension and similar entries are
+  excluded by configuration), pension, commutation, gratuity, family pension, leave
+  encashment, missing documents, manual overrides with a mandatory reason, and
+  maker-checker verification that freezes the figures. A retirement calendar lists
+  who retires when. A **sample Gujarat OPS pack** ships as a draft: every value is
+  marked VERIFY and must be checked against the current Rules and GRs before approval.
 * **Web app (Gujarati first, English toggle, light/dark).** Sign-up and login with
   MFA, workspace switcher, command palette (Ctrl+K), dashboard with upcoming
   retirements, employee list/profile/edit with masked sensitive fields, service book
@@ -59,7 +70,7 @@ pip install -e ".[dev,pdf]"
 python -m playwright install chromium          # only needed for PDF output
 uvicorn app.asgi:app --reload                  # SQLite in ./data by default
 # API docs: http://localhost:8000/api/docs
-pytest -q                                      # 73 tests
+pytest -q                                      # 86 tests
 SCP_TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost/db pytest -q   # same suite on PostgreSQL
 ```
 
@@ -98,6 +109,7 @@ The API refuses to start in production with default secrets.
 ```
 backend/app/formula     formula language (lexer, parser, evaluator, functions, analysis)
 backend/app/forms       form schema, master-field catalogue, computation engine
+backend/app/pension     rule-pack schema, case engine, service-book summary, sample pack
 backend/app/sync        RecordService (single write path), sync registry, offline client
 backend/app/documents   DOCX / XLSX / PDF renderers, Gujarati fonts (SIL OFL)
 backend/app/api         FastAPI routers
