@@ -70,7 +70,7 @@ pip install -e ".[dev,pdf]"
 python -m playwright install chromium          # only needed for PDF output
 uvicorn app.asgi:app --reload                  # SQLite in ./data by default
 # API docs: http://localhost:8000/api/docs
-pytest -q                                      # 86 tests
+pytest -q                                      # 85 tests
 SCP_TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost/db pytest -q   # same suite on PostgreSQL
 ```
 
