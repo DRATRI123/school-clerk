@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  BarChart3,
   CalendarDays,
   FileSpreadsheet,
   FileText,
@@ -29,4 +30,5 @@ export const NAV: { href: string; label: Key; icon: LucideIcon; perm?: string }[
   { href: "/settings/", label: "settings", icon: Settings },
   { href: "/files/", label: "files", icon: FolderOpen, perm: "file.read" },
   { href: "/workflow/", label: "workflow", icon: Inbox, perm: "workflow.read" },
+  { href: "/reports/", label: "reports", icon: BarChart3, perm: "report.read" },
 ];

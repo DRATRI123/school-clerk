@@ -25,6 +25,7 @@ from app.models import (
     Notification,
     PensionCase,
     RetentionPolicy,
+    ReportDefinition,
     RulePack,
     School,
     ServiceEvent,
@@ -149,6 +150,7 @@ ENTITIES: dict[str, EntitySpec] = {
         ),
         EntitySpec("workflow_task", WorkflowTask, policy="strict"),
         EntitySpec("notification", Notification),
+        EntitySpec("report_definition", ReportDefinition),
     ]
 }
 
@@ -174,6 +176,7 @@ ENTITY_PERMISSIONS = {
     "workflow_instance": ("workflow.read", "workflow.engine"),
     "workflow_task": ("workflow.read", "workflow.engine"),
     "notification": ("workflow.read", "workflow.engine"),
+    "report_definition": ("report.read", "report.design"),
 }
 
 

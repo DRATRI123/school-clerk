@@ -13,6 +13,7 @@ from app.models.domain import (  # noqa: F401
 from app.models.files import DocumentRecord, DocumentVersion, RetentionPolicy, StoredFile  # noqa: F401
 from app.models.leave import LeaveAdjustment, LeaveApplication, LeavePolicy  # noqa: F401
 from app.models.pension import PensionCase, RulePack  # noqa: F401
+from app.models.report import ReportDefinition  # noqa: F401
 from app.models.sync import (  # noqa: F401
     AuditEvent,
     ChangeLog,

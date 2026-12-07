@@ -38,6 +38,8 @@ PERMISSIONS = {
     "workflow.read": "View workflow definitions, tasks and notifications",
     "workflow.act": "Submit records to workflows and act on assigned tasks",
     "workflow.manage": "Edit and approve workflow definitions",
+    "report.read": "View and run reports",
+    "report.design": "Design and save reports",
     "audit.read": "View audit log",
     "member.manage": "Manage users and roles",
     "settings.manage": "Manage workspace settings",
@@ -46,7 +48,7 @@ PERMISSIONS = {
 
 ALL = frozenset(PERMISSIONS)
 
-_READ = {"school.read", "employee.read", "service.read", "form.read", "file.read", "workflow.read"}
+_READ = {"school.read", "employee.read", "service.read", "form.read", "file.read", "workflow.read", "report.read"}
 
 BUILTIN_ROLES: dict[str, dict] = {
     "owner": {"name_en": "Owner", "name_gu": "માલિક", "permissions": ALL},
@@ -75,6 +77,7 @@ BUILTIN_ROLES: dict[str, dict] = {
             "leave.write",
             "file.write",
             "workflow.act",
+            "report.design",
         },
     },
     "clerk": {
@@ -99,6 +102,7 @@ BUILTIN_ROLES: dict[str, dict] = {
             "file.write",
             "file.delete",
             "workflow.act",
+            "report.design",
         },
     },
     "data_entry": {
