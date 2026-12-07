@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useTheme } from "@/components/providers";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { NAV } from "@/components/shell/nav";
+import { NotificationBell } from "@/components/shell/notification-bell";
 import { SyncPill } from "@/components/shell/sync-pill";
 import { Select, cn } from "@/components/ui";
 import { api, saveSession } from "@/lib/api";
@@ -107,6 +108,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <Command size={14} /> {t("search")} <kbd className="rounded bg-surface-2 px-1">Ctrl K</kbd>
             </button>
             <SyncPill />
+            <NotificationBell />
             <button
               className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm hover:bg-surface-2"
               onClick={() => setLang(lang === "gu" ? "en" : "gu")}

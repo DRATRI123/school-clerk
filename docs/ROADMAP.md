@@ -18,7 +18,7 @@ named pieces are missing.
 | 9 | Data mapping | Partial | Master field catalogue, prefill/live mappings, missing-source and type-mismatch detection, mapping report per form. Duplicate destinations cannot occur because field keys are unique. **Missing:** visual mapping UI, conditional and transform mappings |
 | 10 | Document designer | Partial | Word (DOCX) templates, HTML→PDF with embedded Gujarati font, XLSX export, page sizes, snapshots. **Missing:** visual drag-and-drop designer, watermarks/QR/barcode elements, PDF template upload, OCR placement |
 | 12 | Service book | Partial | Chronological events with order no., authority, details, attachment ids, maker-checker approval, full version history, attachment upload (Part 17). **Missing:** printable service book template pack |
-| 18 | Workflow | Partial | Two-person approval of service entries. **Missing:** configurable multi-step workflow engine, task inbox, notifications |
+| 18 | Workflow | Mostly done | Configurable multi-step workflow definitions (data, versioned, maker-checker approval) per entity type; steps by role (optionally same school), allowed actions, safe-formula conditions, SLA days; instances and tasks with approve/reject/send back/comment, submitter cannot decide (owner exempt, audited); completion-hook registry (form submissions wired); task inbox with overdue flag; in-app notifications with unread count and a top-bar bell; notifier interface (logging only). **Missing:** hooks for leave, service book and pension (registry placeholders), email/SMS gateways, SLA escalation, delegation/out-of-office |
 | 19 | Search | Partial | Employee search by Gujarati/English name, code, designation. **Missing:** universal search, saved filters, query builder |
 | 20 | SaaS management | Partial | Plan catalogue (data, not code), trial subscription on sign-up, limits, product-owner endpoints separate from customer admin, tenant suspension. **Missing:** payment gateway (Razorpay), invoices with GST, renewals, usage analytics |
 | 21 | Security | Mostly done | See ARCHITECTURE.md §7. **Missing:** SQLCipher for local DB, Redis limiter, DPDP export/erasure workflow, restore drills |
@@ -104,7 +104,7 @@ Still to do in this phase:
   documents, a verified retention schedule (sample marked VERIFY), virus scanning,
   thumbnails, OCR/full-text search, bulk upload, and attachments on pension cases and
   leave applications in their own screens (the API already accepts those links).
-* **Workflow engine (Part 18).** Configurable steps, task inbox, notifications.
+* **Workflow engine (Part 18), next.** Completion hooks for leave applications, service-book entries and pension cases (so their approvals run through the engine), email/SMS notifiers, SLA escalation and reminders, delegation.
 
 ## Phase 4 — Scale and commerce
 

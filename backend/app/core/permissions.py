@@ -35,6 +35,9 @@ PERMISSIONS = {
     "file.write": "Upload documents, new versions and attachments",
     "file.delete": "Delete documents (soft delete, audited)",
     "file.retention.manage": "Edit and approve document retention policies",
+    "workflow.read": "View workflow definitions, tasks and notifications",
+    "workflow.act": "Submit records to workflows and act on assigned tasks",
+    "workflow.manage": "Edit and approve workflow definitions",
     "audit.read": "View audit log",
     "member.manage": "Manage users and roles",
     "settings.manage": "Manage workspace settings",
@@ -43,7 +46,7 @@ PERMISSIONS = {
 
 ALL = frozenset(PERMISSIONS)
 
-_READ = {"school.read", "employee.read", "service.read", "form.read", "file.read"}
+_READ = {"school.read", "employee.read", "service.read", "form.read", "file.read", "workflow.read"}
 
 BUILTIN_ROLES: dict[str, dict] = {
     "owner": {"name_en": "Owner", "name_gu": "માલિક", "permissions": ALL},
@@ -71,6 +74,7 @@ BUILTIN_ROLES: dict[str, dict] = {
             "leave.read",
             "leave.write",
             "file.write",
+            "workflow.act",
         },
     },
     "clerk": {
@@ -94,18 +98,19 @@ BUILTIN_ROLES: dict[str, dict] = {
             "leave.write",
             "file.write",
             "file.delete",
+            "workflow.act",
         },
     },
     "data_entry": {
         "name_en": "Data entry operator",
         "name_gu": "ડેટા એન્ટ્રી ઓપરેટર",
         "permissions": _READ
-        | {"employee.write", "service.write", "form.fill", "sync.use", "leave.read", "leave.write", "file.write"},
+        | {"employee.write", "service.write", "form.fill", "sync.use", "leave.read", "leave.write", "file.write", "workflow.act"},
     },
     "teacher": {
         "name_en": "Teacher",
         "name_gu": "શિક્ષક",
-        "permissions": {"school.read", "form.read", "form.fill", "document.generate"},
+        "permissions": {"school.read", "form.read", "form.fill", "document.generate", "workflow.read", "workflow.act"},
     },
     "viewer": {"name_en": "Viewer", "name_gu": "દર્શક", "permissions": _READ},
 }
