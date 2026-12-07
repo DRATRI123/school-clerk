@@ -78,6 +78,43 @@ try {
   await page.getByRole("tab", { name: "પેન્શન કેસ" }).click();
   await page.locator("main").getByText("સુરેશ મહેતા").waitFor();
 
+  step("leave: import + approve policy, opening balance, apply, approve");
+  await page.goto(`${base}/leave/`);
+  await page.getByRole("tab", { name: "રજા નીતિ" }).click();
+  await page.getByTestId("import-leave-sample").click();
+  await page.getByTestId("approve-leave-policy").click();
+  await page.getByRole("dialog").locator("textarea").fill("Checked against GCS (Leave) Rules — e2e");
+  await page.getByTestId("confirm-approve-leave").click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.goto(employeeUrl.replace("/employees/view/", "/leave/employee/"));
+  await page.getByTestId("balance-el").waitFor();
+  const initial = (await page.getByTestId("balance-el").innerText()).trim();
+  const changedFrom = (v) =>
+    page.waitForFunction(([v]) => document.querySelector('[data-testid="balance-el"]')?.textContent.trim() !== v, [v]);
+  await page.getByRole("button", { name: "શરૂઆતની બાકી" }).click();
+  await page.getByTestId("adj-date").fill("2024-01-01");
+  await page.getByTestId("adj-days").fill("120");
+  await page.getByTestId("adj-reason").fill("Carried from paper service book");
+  await page.getByTestId("save-adj").click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await changedFrom(initial);
+  const before = Number((await page.getByTestId("balance-el").innerText()).trim());
+  await page.getByTestId("apply-leave").click();
+  await page.getByTestId("leave-from").fill("2025-05-05");
+  await page.getByTestId("leave-to").fill("2025-05-14");
+  await page.getByTestId("submit-leave").click();
+  await page.getByRole("dialog").waitFor({ state: "detached" });
+  await page.getByTestId("approve-leave").click();
+  await page.getByTestId("approve-leave").waitFor({ state: "detached" });
+  await changedFrom(String(before));
+  const after = Number((await page.getByTestId("balance-el").innerText()).trim());
+  if (before - after !== 10) throw new Error(`EL balance ${before} -> ${after}, expected -10`);
+  await shot("11-leave-account");
+  await page.goto(employeeUrl);
+  await page.getByRole("tab", { name: "સેવાપોથી" }).click();
+  await page.locator("main").getByText("05/05/2025").first().waitFor();
+  await page.locator("main").getByText("રજા", { exact: true }).first().waitFor();
+
   step("formula playground");
   await page.goto(`${base}/formulas/`);
   await page.getByTestId("formula-result").waitFor();

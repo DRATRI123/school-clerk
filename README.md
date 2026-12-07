@@ -6,7 +6,7 @@ It starts with Gujarat and is built so other States can be added. It works offli
 on the desktop and syncs to the cloud.
 
 > **Status:** Phase 1 (core platform), most of Phase 2 (web UI) and the first Phase 3
-> module (pension and retirement) are done. Salary, leave and the desktop shell come next. See [docs/ROADMAP.md](docs/ROADMAP.md)
+> modules (pension and retirement, leave) are done. Salary and the desktop shell come next. See [docs/ROADMAP.md](docs/ROADMAP.md)
 > for the part-by-part status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for
 > the design.
 
@@ -26,7 +26,7 @@ on the desktop and syncs to the cloud.
   (`employee.date_of_birth` etc.) with mapping checks.
 * **Multi-tenant SaaS core.** Individual, school, organisation and professional
   accounts. Tenant and workspace isolation is enforced in the ORM for every query,
-  including subqueries. 8 roles and 28 permissions, school-scoped staff, plan limits,
+  including subqueries. 8 roles and 32 permissions, school-scoped staff, plan limits,
   and product-owner administration kept separate from customer administration.
 * **Offline-first sync.** Client-generated UUIDs, an outbox, idempotent push,
   incremental pull, tombstones, field-level conflict detection, strict review for
@@ -50,6 +50,18 @@ on the desktop and syncs to the cloud.
   maker-checker verification that freezes the figures. A retirement calendar lists
   who retires when. A **sample Gujarat OPS pack** ships as a draft: every value is
   marked VERIFY and must be checked against the current Rules and GRs before approval.
+* **Leave.** A **leave policy** (versioned, approved before use, frozen once approved)
+  defines the leave types: credit days and dates, pro-rata credit in the year of
+  joining, reduction for extraordinary leave, maximum balance, carry forward,
+  half days, Sunday exclusion, debit from another type (commuted leave from half-pay
+  leave at double rate), and whether the leave is posted to the service book and
+  counts for pension. Each employee's balance is a ledger rebuilt from the policy,
+  opening balances, adjustments (with a reason) and approved applications, so every
+  figure can be traced. Applications are checked for balance, overlap and limits;
+  approval posts an approved service-book entry, and cancellation reverses it. A
+  yearly leave register, and the earned-leave balance feeds pension leave encashment.
+  The bundled **sample Gujarat leave policy** is a draft to be checked against the
+  Gujarat Civil Services (Leave) Rules before approval.
 * **Web app (Gujarati first, English toggle, light/dark).** Sign-up and login with
   MFA, workspace switcher, command palette (Ctrl+K), dashboard with upcoming
   retirements, employee list/profile/edit with masked sensitive fields, service book
@@ -70,7 +82,7 @@ pip install -e ".[dev,pdf]"
 python -m playwright install chromium          # only needed for PDF output
 uvicorn app.asgi:app --reload                  # SQLite in ./data by default
 # API docs: http://localhost:8000/api/docs
-pytest -q                                      # 85 tests
+pytest -q                                      # 93 tests
 SCP_TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost/db pytest -q   # same suite on PostgreSQL
 ```
 
@@ -110,6 +122,7 @@ The API refuses to start in production with default secrets.
 backend/app/formula     formula language (lexer, parser, evaluator, functions, analysis)
 backend/app/forms       form schema, master-field catalogue, computation engine
 backend/app/pension     rule-pack schema, case engine, service-book summary, sample pack
+backend/app/leave       leave-policy schema, ledger (credits, lapse, debits), sample policy
 backend/app/sync        RecordService (single write path), sync registry, offline client
 backend/app/documents   DOCX / XLSX / PDF renderers, Gujarati fonts (SIL OFL)
 backend/app/api         FastAPI routers

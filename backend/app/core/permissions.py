@@ -27,6 +27,10 @@ PERMISSIONS = {
     "pension.verify": "Verify pension cases prepared by others",
     "pension.rules.manage": "Edit pension rule packs",
     "pension.rules.approve": "Approve pension rule packs for use",
+    "leave.read": "View leave balances, applications and register",
+    "leave.write": "Enter leave applications, openings and adjustments",
+    "leave.approve": "Approve, reject or cancel leave",
+    "leave.policy.manage": "Edit and approve leave policies",
     "audit.read": "View audit log",
     "member.manage": "Manage users and roles",
     "settings.manage": "Manage workspace settings",
@@ -60,6 +64,8 @@ BUILTIN_ROLES: dict[str, dict] = {
             "formula.manage",
             "pension.read",
             "pension.write",
+            "leave.read",
+            "leave.write",
         },
     },
     "clerk": {
@@ -79,12 +85,15 @@ BUILTIN_ROLES: dict[str, dict] = {
             "sync.use",
             "pension.read",
             "pension.write",
+            "leave.read",
+            "leave.write",
         },
     },
     "data_entry": {
         "name_en": "Data entry operator",
         "name_gu": "ડેટા એન્ટ્રી ઓપરેટર",
-        "permissions": _READ | {"employee.write", "service.write", "form.fill", "sync.use"},
+        "permissions": _READ
+        | {"employee.write", "service.write", "form.fill", "sync.use", "leave.read", "leave.write"},
     },
     "teacher": {
         "name_en": "Teacher",

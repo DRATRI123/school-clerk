@@ -210,6 +210,9 @@ def _master(ctx: WorkspaceContext, pack: PackDefinition, employee_id, retirement
         summary = service_summary(ctx.db, emp, pack.service, ctx.records.query("service_event"))
         master["service"] = {k: v for k, v in summary.items() if not k.startswith("_")}
         master["service"]["periods"] = summary["_periods"]
+        from .leave import encashable_balance
+
+        master["leave"] = {"encashable_balance": encashable_balance(ctx, emp)}
     master["case"] = {"retirement_type": retirement_type}
     return master
 

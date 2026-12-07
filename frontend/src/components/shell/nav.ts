@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  CalendarDays,
   FileSpreadsheet,
   FileText,
   Landmark,
@@ -16,6 +17,7 @@ import type { Key } from "@/lib/i18n";
 export const NAV: { href: string; label: Key; icon: LucideIcon; perm?: string }[] = [
   { href: "/dashboard/", label: "dashboard", icon: LayoutDashboard },
   { href: "/employees/", label: "employees", icon: Users, perm: "employee.read" },
+  { href: "/leave/", label: "leave", icon: CalendarDays, perm: "leave.read" },
   { href: "/pension/", label: "pension", icon: Landmark, perm: "pension.read" },
   { href: "/forms/", label: "forms", icon: FileSpreadsheet, perm: "form.read" },
   { href: "/formulas/", label: "formulas", icon: Sigma },

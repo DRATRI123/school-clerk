@@ -39,7 +39,7 @@
       {"key": "last_emoluments", "type": "currency", "source": "employee.basic_pay", "required": true, "label_en": "Last emoluments (basic pay, ₹/month)", "label_gu": "છેલ્લું વેતન (મૂળ પગાર, ₹/માસ)"},
       {"key": "average_emoluments", "type": "currency", "label_en": "Average emoluments of last 10 months (₹, if beneficial)", "label_gu": "છેલ્લા ૧૦ માસનું સરેરાશ વેતન (₹, લાભદાયી હોય તો)"},
       {"key": "da_percent", "type": "percentage", "required": true, "label_en": "Dearness allowance on the date of retirement (%)", "label_gu": "નિવૃત્તિ તારીખે મોંઘવારી ભથ્થું (%)"},
-      {"key": "earned_leave_days", "type": "number", "default": 0, "label_en": "Earned leave balance (days)", "label_gu": "પ્રાપ્ત રજા બાકી (દિવસ)"},
+      {"key": "earned_leave_days", "type": "number", "default": 0, "source": "leave.encashable_balance", "label_en": "Earned leave balance (days)", "label_gu": "પ્રાપ્ત રજા બાકી (દિવસ)"},
       {"key": "commutation_percent", "type": "percentage", "default": 0, "label_en": "Pension to commute (%)", "label_gu": "રૂપાંતર કરવાનું પેન્શન (%)"},
       {"key": "commutation_factor", "type": "decimal", "label_en": "Commutation factor (from the table, age next birthday)", "label_gu": "રૂપાંતર પરિબળ (કોષ્ટક મુજબ, આગામી જન્મદિને ઉંમર)", "reference": "VERIFY: commutation table in force"}
     ],

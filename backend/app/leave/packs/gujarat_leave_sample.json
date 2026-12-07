@@ -1,0 +1,35 @@
+{
+  "key": "gj_leave",
+  "name_en": "Gujarat leave rules — SAMPLE, verify before approval",
+  "name_gu": "ગુજરાત રજા નિયમો — નમૂનો, મંજૂરી પહેલાં ચકાસો",
+  "state": "GJ",
+  "effective_from": "2002-01-01",
+  "definition": {
+    "description_en": "Starting point modelled on the Gujarat Civil Services (Leave) Rules, 2002. Check every value against the Rules and later GRs before approving.",
+    "description_gu": "ગુજરાત મુલકી સેવા (રજા) નિયમો, ૨૦૦૨ આધારિત પ્રારંભિક નમૂનો. મંજૂરી પહેલાં દરેક કિંમત નિયમો અને પછીના ઠરાવો સાથે ચકાસો.",
+    "disclaimer_en": "Sample values. Not verified against current Government Resolutions.",
+    "disclaimer_gu": "નમૂનાની કિંમતો. વર્તમાન સરકારી ઠરાવો સાથે ચકાસાયેલ નથી.",
+    "references": [{"code": "GCS (Leave) Rules, 2002"}],
+    "types": [
+      {"key": "el", "label_en": "Earned leave", "label_gu": "પ્રાપ્ત રજા",
+       "credit": {"mode": "periodic", "days": 15, "on": ["01-01", "07-01"], "prorate_on_joining": true,
+                  "reduce_by_fraction": 0.1, "reduce_by_types": ["eol"]},
+       "max_balance": 300, "carry_forward": true, "encashable": true,
+       "reference": "VERIFY", "note": "15 days in advance on 1 January and 1 July; reduced by 1/10 of EOL of the previous half-year; maximum 300."},
+      {"key": "hpl", "label_en": "Half pay leave", "label_gu": "અર્ધપગારી રજા",
+       "credit": {"mode": "periodic", "days": 10, "on": ["01-01", "07-01"], "prorate_on_joining": true},
+       "reference": "VERIFY", "note": "20 days a year, credited half-yearly."},
+      {"key": "commuted", "label_en": "Commuted leave (on medical certificate)", "label_gu": "રૂપાંતરિત રજા (તબીબી પ્રમાણપત્ર પર)",
+       "debit_from": "hpl", "debit_factor": 2, "reference": "VERIFY", "note": "Each day debits two days of half pay leave."},
+      {"key": "cl", "label_en": "Casual leave", "label_gu": "પરચુરણ રજા",
+       "credit": {"mode": "periodic", "days": 12, "on": ["01-01"], "prorate_on_joining": true},
+       "carry_forward": false, "count": "exclude_sundays", "half_days": true, "posts_to_service_book": false,
+       "reference": "VERIFY", "note": "Lapses at the end of the calendar year; not entered in the service book."},
+      {"key": "eol", "label_en": "Extraordinary leave (without pay)", "label_gu": "અસાધારણ રજા (પગાર વગર)",
+       "qualifying_for_pension": false, "reference": "VERIFY",
+       "note": "Not counted as qualifying service unless the competent authority directs otherwise (enter that as an adjustment in the pension case)."},
+      {"key": "maternity", "label_en": "Maternity leave", "label_gu": "પ્રસૂતિ રજા",
+       "max_days_per_application": 180, "reference": "VERIFY"}
+    ]
+  }
+}

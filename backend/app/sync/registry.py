@@ -17,6 +17,9 @@ from app.models import (
     FormDefinition,
     FormSubmission,
     FormulaDefinition,
+    LeaveAdjustment,
+    LeaveApplication,
+    LeavePolicy,
     PensionCase,
     RulePack,
     School,
@@ -93,6 +96,21 @@ ENTITIES: dict[str, EntitySpec] = {
             guarded={f: "pension.verify" for f in ("status", "verified_by", "verified_at")},
             locked_when=("status", frozenset({"verified"})),
         ),
+        EntitySpec(
+            "leave_policy",
+            LeavePolicy,
+            policy="strict",
+            guarded={f: "leave.policy.manage" for f in ("status", "approved_by", "approved_at", "approval_note")},
+            locked_when=("status", frozenset({"approved", "retired"})),
+        ),
+        EntitySpec(
+            "leave_application",
+            LeaveApplication,
+            policy="strict",
+            guarded={f: "leave.approve" for f in ("status", "decided_by", "decided_at", "service_event_id")},
+            locked_when=("status", frozenset({"approved", "rejected", "cancelled"})),
+        ),
+        EntitySpec("leave_adjustment", LeaveAdjustment, policy="strict"),
     ]
 }
 
@@ -107,6 +125,9 @@ ENTITY_PERMISSIONS = {
     "document_template": ("form.read", "document.template"),
     "rule_pack": ("pension.read", "pension.rules.manage"),
     "pension_case": ("pension.read", "pension.write"),
+    "leave_policy": ("leave.read", "leave.policy.manage"),
+    "leave_application": ("leave.read", "leave.write"),
+    "leave_adjustment": ("leave.read", "leave.write"),
 }
 
 

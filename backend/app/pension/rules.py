@@ -30,6 +30,7 @@ SERVICE_FIELDS = {
     "service.pending_entries": "number",
     "service.last_event_date": "date",
     "case.retirement_type": "text",
+    "leave.encashable_balance": "number",
 }
 
 

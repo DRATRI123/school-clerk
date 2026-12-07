@@ -11,7 +11,7 @@ named pieces are missing.
 | 2 | Architecture | Partial | Backend, migrations, Docker, Nginx, CI, backups done. Next.js web app done. **Missing:** PWA service worker, Tauri shell |
 | 3 | Multi-tenant SaaS | Done (backend) | Tenants, workspaces, 4 account types, query-level isolation, RBAC, school scoping, plans and limits, audit. **Missing:** per-tenant export/restore tooling |
 | 4 | Offline and sync | Done (engine) | Push/pull, idempotency, tombstones, field-level conflicts, strict entities, resolution API, outbox client with backoff, sync status and history. Sync indicator and conflict-resolution screen done. **Missing:** browser (PWA) offline store |
-| 5 | Data model | Partial | Tenant, Workspace, School, User, Role/Permission, Employee, ServiceEvent, CustomField, Form, FormSubmission, FormulaDefinition, Template, GeneratedDocument, Audit. **Missing:** Student, Guardian, Department/Designation/Subject masters, AcademicYear, SalaryRecord, PayRevision, LeaveRecord, PensionRecord, Nomination |
+| 5 | Data model | Partial | Tenant, Workspace, School, User, Role/Permission, Employee, ServiceEvent, CustomField, Form, FormSubmission, FormulaDefinition, Template, GeneratedDocument, Audit, RulePack, PensionCase, LeavePolicy, LeaveApplication, LeaveAdjustment. **Missing:** Student, Guardian, Department/Designation/Subject masters, AcademicYear, SalaryRecord, PayRevision, Nomination |
 | 6 | Employee master | Partial | Personal, employment and financial fields, encrypted Aadhaar/PAN/bank, custom fields. **Missing:** structured qualifications, training, exams, awards (use custom fields until then) |
 | 7 | Form builder | Partial | All 30 field types in the schema; formulas, conditional visibility, validation, dependent dropdowns, repeating tables, layout sections and tabs, role-editable fields. Drag-and-drop builder with undo/redo and live preview done. **Missing:** tabs/multi-section layout editing in the builder, file/photo/signature/QR upload handling |
 | 8 | Formula engine | Done | Safe AST engine, 50+ functions, Decimal math, dates, cross-record LOOKUP/REFERENCE with permissions, dependency graph, cycle detection, limits, effective-dated versions, calculation trace, bilingual docs. Formula editor with highlighting, live validation and function palette done. **Missing:** point-and-click formula builder |
@@ -67,8 +67,18 @@ Still to do in this phase:
   the calendar.
 * **Salary (Part 13).** Pay-matrix tables, salary register and bill, arrears,
   increments, annual statement, built on the formula engine with rounding policies.
-* **Leave (Part 14).** Configurable leave types, balances, applications, approval,
-  register, posting to the service book.
+* **Leave (Part 14) — done (first version).** Versioned leave policies with approval
+  (frozen once approved) holding the leave types and their credit, cap, carry-forward,
+  EOL-reduction, half-day, Sunday-exclusion and debit-from rules. Per-employee ledger
+  replayed from the policy, opening balances, reasoned adjustments and approved
+  applications. Applications with balance, overlap and limit checks; approve, reject
+  and cancel (cancellation reverses the service-book entry); approved leave is posted
+  to the service book and non-qualifying leave is excluded from pension service;
+  yearly register; EL balance feeds pension leave encashment. API under
+  `/api/v1/leave`, UI under Leave and on the employee profile. **Still to do:** a
+  verified Gujarat policy (see open question 5), public-holiday calendar, leave
+  encashment on LTC/surrender, application workflow through the workflow engine,
+  and leave forms/orders as template packs.
 * **School administration (Part 15).** Student master, GR/admission register, LC,
   bonafide and character certificates, attendance, inward/outward, stock, library,
   grant and inspection registers.
@@ -92,3 +102,7 @@ usage analytics, Android app, and multi-State rule packs beyond Gujarat.
 2. Pricing for each plan (placeholders are seeded; edit via `/platform/plans`).
 3. Payment gateway preference (Razorpay is assumed).
 4. The specification text ended at Part 22. Are there further parts?
+5. Leave rules: please confirm EL credit (15 days each January and July?), the EL
+   maximum (300?), HPL credit, CL count and whether CL excludes Sundays and holidays,
+   maternity leave days, and how EOL reduces EL credit. The sample policy uses these
+   guesses and is a draft.
