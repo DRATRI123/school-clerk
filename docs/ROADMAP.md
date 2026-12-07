@@ -11,7 +11,7 @@ named pieces are missing.
 | 2 | Architecture | Partial | Backend, migrations, Docker, Nginx, CI, backups done. Next.js web app done. **Missing:** PWA service worker, Tauri shell |
 | 3 | Multi-tenant SaaS | Done (backend) | Tenants, workspaces, 4 account types, query-level isolation, RBAC, school scoping, plans and limits, audit. **Missing:** per-tenant export/restore tooling |
 | 4 | Offline and sync | Done (engine) | Push/pull, idempotency, tombstones, field-level conflicts, strict entities, resolution API, outbox client with backoff, sync status and history. Sync indicator and conflict-resolution screen done. **Missing:** browser (PWA) offline store |
-| 5 | Data model | Partial | Tenant, Workspace, School, User, Role/Permission, Employee, ServiceEvent, CustomField, Form, FormSubmission, FormulaDefinition, Template, GeneratedDocument, Audit, RulePack, PensionCase, LeavePolicy, LeaveApplication, LeaveAdjustment. **Missing:** Student, Guardian, Department/Designation/Subject masters, AcademicYear, SalaryRecord, PayRevision, Nomination |
+| 5 | Data model | Partial | Tenant, Workspace, School, User, Role/Permission, Employee, ServiceEvent, CustomField, Form, FormSubmission, FormulaDefinition, Template, GeneratedDocument, Audit, RulePack, PensionCase, LeavePolicy, LeaveApplication, LeaveAdjustment, SalaryPack, SalaryRun, SalaryLine. **Missing:** Student, Guardian, Department/Designation/Subject masters, AcademicYear, PayRevision, Nomination |
 | 6 | Employee master | Partial | Personal, employment and financial fields, encrypted Aadhaar/PAN/bank, custom fields. **Missing:** structured qualifications, training, exams, awards (use custom fields until then) |
 | 7 | Form builder | Partial | All 30 field types in the schema; formulas, conditional visibility, validation, dependent dropdowns, repeating tables, layout sections and tabs, role-editable fields. Drag-and-drop builder with undo/redo and live preview done. **Missing:** tabs/multi-section layout editing in the builder, file/photo/signature/QR upload handling |
 | 8 | Formula engine | Done | Safe AST engine, 50+ functions, Decimal math, dates, cross-record LOOKUP/REFERENCE with permissions, dependency graph, cycle detection, limits, effective-dated versions, calculation trace, bilingual docs. Formula editor with highlighting, live validation and function palette done. **Missing:** point-and-click formula builder |
@@ -65,8 +65,24 @@ Still to do in this phase:
   pack, family-pension and death-in-service variants, a commutation table as data, a
   ready-made proposal template pack (LPC, pension forms), and bulk case creation from
   the calendar.
-* **Salary (Part 13).** Pay-matrix tables, salary register and bill, arrears,
-  increments, annual statement, built on the formula engine with rounding policies.
+* **Salary (Part 13) — done (first version).** Versioned salary packs with
+  maker-checker approval (frozen once approved): 7th-pay matrix (levels × cells) as
+  data, allowance/deduction/employer heads (DA, HRA by city class, medical, transport,
+  NPS 10%/14%, GPF, CPF, Gujarat professional tax slab, group insurance, TDS and other
+  entered heads), each a formula through the safe formula engine with its own rounding
+  policy (nearest/up/down to a multiple, or none). Monthly runs per school: bills from
+  the employee master and the pack, LWP days prefilled from approved EOL, entered
+  monthly inputs, per-head overrides with a mandatory reason (audited); draft →
+  checked by a second person → locked, frozen against edits and sync pushes. Arrear
+  runs (due under a revised pack minus drawn from locked runs or the earlier pack),
+  salary register, pay-bill summary, pay slip, annual statement (April–March), XLSX
+  register with Gujarati headings and Indian grouping, and the 1 July increment helper
+  (next cell, entered in the service book as a submitted increment). API under
+  `/api/v1/salary`, UI under Salary and on the employee profile. **Still to do:** a
+  verified Gujarat pack (the bundled one is a sample marked VERIFY, with a generated pay
+  matrix), income-tax computation (TDS is entered by hand), HRA minimums/ceilings,
+  per-employee GIS class, bank advice / ECS file, treasury bill formats, pay fixation
+  on promotion, and posting approved increments back to the employee's basic pay.
 * **Leave (Part 14) — done (first version).** Versioned leave policies with approval
   (frozen once approved) holding the leave types and their credit, cap, carry-forward,
   EOL-reduction, half-day, Sunday-exclusion and debit-from rules. Per-employee ledger

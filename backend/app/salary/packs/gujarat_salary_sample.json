@@ -1,0 +1,452 @@
+{
+ "key": "gj_salary",
+ "name_en": "Gujarat salary rules (7th pay) — SAMPLE, verify before approval",
+ "name_gu": "ગુજરાત પગાર નિયમો (૭મું પગારપંચ) — નમૂનો, મંજૂરી પહેલાં ચકાસો",
+ "state": "GJ",
+ "effective_from": "2025-01-01",
+ "definition": {
+  "description_en": "Starting point for a Gujarat salary pack on the 7th pay matrix. Every rate, slab, amount and the pay matrix itself must be checked against the Gujarat Civil Services (Revision of Pay) Rules, 2017 and the latest GRs by the person who approves this pack. Values marked VERIFY are placeholders.",
+  "description_gu": "૭મા પગારપંચના પે-મેટ્રિક્સ પર ગુજરાતના પગાર-નિયમ સંગ્રહ માટેનો પ્રારંભિક નમૂનો. મંજૂર કરનારે દરેક દર, સ્લેબ, રકમ અને પે-મેટ્રિક્સ ગુજરાત મુલકી સેવા (પગાર સુધારણા) નિયમો, ૨૦૧૭ અને તાજા ઠરાવો સાથે ચકાસવા. VERIFY વાળી કિંમતો ફક્ત જગ્યા રાખવા માટે છે.",
+  "disclaimer_en": "Sample values. Not verified against current Government Resolutions.",
+  "disclaimer_gu": "નમૂનાની કિંમતો. વર્તમાન સરકારી ઠરાવો સાથે ચકાસાયેલ નથી.",
+  "references": [
+   {
+    "code": "GCS (Revision of Pay) Rules, 2017",
+    "title": "VERIFY: Gujarat 7th pay rules and pay matrix"
+   },
+   {
+    "code": "VERIFY: latest DA GR",
+    "title": "Dearness allowance rate in force"
+   },
+   {
+    "code": "VERIFY: Gujarat Professional Tax Act, 1976",
+    "title": "Latest professional tax slab"
+   }
+  ],
+  "pay_matrix": {
+   "reference": "VERIFY: cells generated at 3% (rounded to ₹100) from the entry pay of each level; replace with the notified Gujarat pay matrix",
+   "levels": [
+    {
+     "key": "1",
+     "label": "Level 1",
+     "cells": [18000, 18500, 19100, 19700, 20300, 20900, 21500, 22100, 22800, 23500, 24200, 24900, 25600, 26400, 27200, 28000, 28800, 29700, 30600, 31500, 32400, 33400, 34400, 35400, 36500, 37600, 38700, 39900, 41100, 42300, 43600, 44900, 46200, 47600, 49000, 50500, 52000, 53600, 55200, 56900]
+    },
+    {
+     "key": "2",
+     "label": "Level 2",
+     "cells": [19900, 20500, 21100, 21700, 22400, 23100, 23800, 24500, 25200, 26000, 26800, 27600, 28400, 29300, 30200, 31100, 32000, 33000, 34000, 35000, 36100, 37200, 38300, 39400, 40600, 41800, 43100, 44400, 45700, 47100, 48500, 50000, 51500, 53000, 54600, 56200, 57900, 59600, 61400, 63200]
+    },
+    {
+     "key": "3",
+     "label": "Level 3",
+     "cells": [21700, 22400, 23100, 23800, 24500, 25200, 26000, 26800, 27600, 28400, 29300, 30200, 31100, 32000, 33000, 34000, 35000, 36100, 37200, 38300, 39400, 40600, 41800, 43100, 44400, 45700, 47100, 48500, 50000, 51500, 53000, 54600, 56200, 57900, 59600, 61400, 63200, 65100, 67100, 69100]
+    },
+    {
+     "key": "4",
+     "label": "Level 4",
+     "cells": [25500, 26300, 27100, 27900, 28700, 29600, 30500, 31400, 32300, 33300, 34300, 35300, 36400, 37500, 38600, 39800, 41000, 42200, 43500, 44800, 46100, 47500, 48900, 50400, 51900, 53500, 55100, 56800, 58500, 60300, 62100, 64000, 65900, 67900, 69900, 72000, 74200, 76400, 78700, 81100]
+    },
+    {
+     "key": "5",
+     "label": "Level 5",
+     "cells": [29200, 30100, 31000, 31900, 32900, 33900, 34900, 35900, 37000, 38100, 39200, 40400, 41600, 42800, 44100, 45400, 46800, 48200, 49600, 51100, 52600, 54200, 55800, 57500, 59200, 61000, 62800, 64700, 66600, 68600, 70700, 72800, 75000, 77300, 79600, 82000, 84500, 87000, 89600, 92300]
+    },
+    {
+     "key": "6",
+     "label": "Level 6",
+     "cells": [35400, 36500, 37600, 38700, 39900, 41100, 42300, 43600, 44900, 46200, 47600, 49000, 50500, 52000, 53600, 55200, 56900, 58600, 60400, 62200, 64100, 66000, 68000, 70000, 72100, 74300, 76500, 78800, 81200, 83600, 86100, 88700, 91400, 94100, 96900, 99800, 102800, 105900, 109100, 112400]
+    },
+    {
+     "key": "7",
+     "label": "Level 7",
+     "cells": [39900, 41100, 42300, 43600, 44900, 46200, 47600, 49000, 50500, 52000, 53600, 55200, 56900, 58600, 60400, 62200, 64100, 66000, 68000, 70000, 72100, 74300, 76500, 78800, 81200, 83600, 86100, 88700, 91400, 94100, 96900, 99800, 102800, 105900, 109100, 112400, 115800, 119300, 122900, 126600]
+    },
+    {
+     "key": "8",
+     "label": "Level 8",
+     "cells": [44900, 46200, 47600, 49000, 50500, 52000, 53600, 55200, 56900, 58600, 60400, 62200, 64100, 66000, 68000, 70000, 72100, 74300, 76500, 78800, 81200, 83600, 86100, 88700, 91400, 94100, 96900, 99800, 102800, 105900, 109100, 112400, 115800, 119300, 122900, 126600, 130400, 134300, 138300, 142400]
+    },
+    {
+     "key": "9",
+     "label": "Level 9",
+     "cells": [53100, 54700, 56300, 58000, 59700, 61500, 63300, 65200, 67200, 69200, 71300, 73400, 75600, 77900, 80200, 82600, 85100, 87700, 90300, 93000, 95800, 98700, 101700, 104800, 107900, 111100, 114400, 117800, 121300, 124900, 128600, 132500, 136500, 140600, 144800, 149100, 153600, 158200, 162900, 167800]
+    },
+    {
+     "key": "10",
+     "label": "Level 10",
+     "cells": [56100, 57800, 59500, 61300, 63100, 65000, 67000, 69000, 71100, 73200, 75400, 77700, 80000, 82400, 84900, 87400, 90000, 92700, 95500, 98400, 101400, 104400, 107500, 110700, 114000, 117400, 120900, 124500, 128200, 132000, 136000, 140100, 144300, 148600, 153100, 157700, 162400, 167300, 172300, 177500]
+    },
+    {
+     "key": "11",
+     "label": "Level 11",
+     "cells": [67700, 69700, 71800, 74000, 76200, 78500, 80900, 83300, 85800, 88400, 91100, 93800, 96600, 99500, 102500, 105600, 108800, 112100, 115500, 119000, 122600, 126300, 130100, 134000, 138000, 142100, 146400, 150800, 155300, 160000, 164800, 169700, 174800, 180000, 185400, 191000, 196700, 202600, 208700, 215000]
+    },
+    {
+     "key": "12",
+     "label": "Level 12",
+     "cells": [78800, 81200, 83600, 86100, 88700, 91400, 94100, 96900, 99800, 102800, 105900, 109100, 112400, 115800, 119300, 122900, 126600, 130400, 134300, 138300, 142400, 146700, 151100, 155600, 160300, 165100, 170100, 175200, 180500, 185900, 191500, 197200, 203100, 209200, 215500, 222000, 228700, 235600, 242700, 250000]
+    }
+   ]
+  },
+  "increment": {
+   "date": "07-01",
+   "min_months_service": 6,
+   "reference": "VERIFY: annual increment date and the six-month qualifying rule"
+  },
+  "city_classes": [
+   "X",
+   "Y",
+   "Z"
+  ],
+  "default_city_class": "Z",
+  "lwp_leave_types": [
+   "eol"
+  ],
+  "parameters": [
+   {
+    "key": "da_rate",
+    "type": "percentage",
+    "value": 55,
+    "label_en": "Dearness allowance (% of basic)",
+    "label_gu": "મોંઘવારી ભથ્થું (મૂળ પગારના %)",
+    "reference": "VERIFY: latest DA GR"
+   },
+   {
+    "key": "hra_rate_x",
+    "type": "percentage",
+    "value": 30,
+    "label_en": "HRA, X class city (%)",
+    "label_gu": "ઘરભાડું, X વર્ગ શહેર (%)",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "hra_rate_y",
+    "type": "percentage",
+    "value": 20,
+    "label_en": "HRA, Y class city (%)",
+    "label_gu": "ઘરભાડું, Y વર્ગ શહેર (%)",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "hra_rate_z",
+    "type": "percentage",
+    "value": 10,
+    "label_en": "HRA, Z class city (%)",
+    "label_gu": "ઘરભાડું, Z વર્ગ શહેર (%)",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "medical_allowance",
+    "type": "currency",
+    "value": 1000,
+    "label_en": "Medical allowance (₹/month)",
+    "label_gu": "તબીબી ભથ્થું (₹/માસ)",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "ta_higher_from_level",
+    "type": "number",
+    "value": 9,
+    "label_en": "Transport allowance: higher rate from pay level",
+    "label_gu": "વાહન ભથ્થું: ઊંચો દર આ લેવલથી",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "ta_higher",
+    "type": "currency",
+    "value": 3600,
+    "label_en": "Transport allowance, higher rate (₹/month)",
+    "label_gu": "વાહન ભથ્થું, ઊંચો દર (₹/માસ)",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "ta_lower",
+    "type": "currency",
+    "value": 1800,
+    "label_en": "Transport allowance, lower rate (₹/month)",
+    "label_gu": "વાહન ભથ્થું, નીચો દર (₹/માસ)",
+    "reference": "VERIFY",
+    "note": "Some rules pay DA on transport allowance; change the formula if the GR says so."
+   },
+   {
+    "key": "nps_employee_rate",
+    "type": "percentage",
+    "value": 10,
+    "label_en": "NPS employee contribution (% of basic + DA)",
+    "label_gu": "એન.પી.એસ. કર્મચારી ફાળો (મૂળ + મોં.ભ.ના %)",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "nps_employer_rate",
+    "type": "percentage",
+    "value": 14,
+    "label_en": "NPS employer contribution (% of basic + DA)",
+    "label_gu": "એન.પી.એસ. સરકારી ફાળો (મૂળ + મોં.ભ.ના %)",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "gpf_min_rate",
+    "type": "percentage",
+    "value": 6,
+    "label_en": "GPF minimum subscription (% of basic)",
+    "label_gu": "જી.પી.એફ. લઘુતમ ફાળો (મૂળ પગારના %)",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "cpf_rate",
+    "type": "percentage",
+    "value": 10,
+    "label_en": "CPF contribution (% of basic + DA)",
+    "label_gu": "સી.પી.એફ. ફાળો (મૂળ + મોં.ભ.ના %)",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "pt_threshold",
+    "type": "currency",
+    "value": 12000,
+    "label_en": "Professional tax: monthly salary from which tax applies (₹)",
+    "label_gu": "વ્યવસાય વેરો: આ માસિક પગારથી લાગુ (₹)",
+    "reference": "VERIFY: Gujarat PT slab"
+   },
+   {
+    "key": "pt_amount",
+    "type": "currency",
+    "value": 200,
+    "label_en": "Professional tax per month at or above the threshold (₹)",
+    "label_gu": "વ્યવસાય વેરો (₹/માસ)",
+    "reference": "VERIFY: Gujarat PT slab"
+   },
+   {
+    "key": "gis_amount",
+    "type": "currency",
+    "value": 400,
+    "label_en": "Group insurance (GIS) deduction (₹/month)",
+    "label_gu": "જૂથ વીમા કપાત (₹/માસ)",
+    "reference": "VERIFY",
+    "note": "Depends on the employee's class; enter the right amount per employee where it differs."
+   }
+  ],
+  "inputs": [
+   {
+    "key": "lwp_days",
+    "type": "decimal",
+    "source": "leave.lwp_days",
+    "default": 0,
+    "label_en": "Days without pay (LWP/EOL)",
+    "label_gu": "પગાર વગરના દિવસ",
+    "note": "Prefilled from approved extraordinary leave in the month."
+   }
+  ],
+  "rules": [
+   {
+    "key": "paid_days",
+    "type": "decimal",
+    "formula": "run.days_in_month - COALESCE(lwp_days, 0)",
+    "label_en": "Days paid",
+    "label_gu": "પગારપાત્ર દિવસ"
+   },
+   {
+    "key": "hra_rate",
+    "type": "percentage",
+    "formula": "IFS(run.city_class = \"X\", hra_rate_x, run.city_class = \"Y\", hra_rate_y, hra_rate_z)",
+    "label_en": "HRA rate for the city class",
+    "label_gu": "શહેર વર્ગ મુજબ ઘરભાડા દર"
+   },
+   {
+    "key": "pay_for_contribution",
+    "type": "currency",
+    "formula": "basic + da",
+    "label_en": "Basic + DA (for NPS/CPF)",
+    "label_gu": "મૂળ + મોં.ભ. (એન.પી.એસ./સી.પી.એફ. માટે)"
+   }
+  ],
+  "heads": [
+   {
+    "key": "basic",
+    "kind": "earning",
+    "formula": "pay.basic * paid_days / run.days_in_month",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "Basic pay",
+    "label_gu": "મૂળ પગાર",
+    "short_gu": "મૂળ",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "da",
+    "kind": "earning",
+    "formula": "basic * da_rate / 100",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "Dearness allowance",
+    "label_gu": "મોંઘવારી ભથ્થું",
+    "short_gu": "મોં.ભ.",
+    "reference": "VERIFY: DA GR"
+   },
+   {
+    "key": "hra",
+    "kind": "earning",
+    "formula": "basic * hra_rate / 100",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "House rent allowance",
+    "label_gu": "ઘરભાડું ભથ્થું",
+    "short_gu": "ઘ.ભા.",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "medical",
+    "kind": "earning",
+    "formula": "medical_allowance",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "Medical allowance",
+    "label_gu": "તબીબી ભથ્થું",
+    "short_gu": "તબીબી",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "transport",
+    "kind": "earning",
+    "formula": "IF(COALESCE(pay.level, 0) >= ta_higher_from_level, ta_higher, ta_lower)",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "Transport allowance",
+    "label_gu": "વાહન ભથ્થું",
+    "short_gu": "વાહન",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "arrears",
+    "kind": "earning",
+    "manual": true,
+    "formula": "0",
+    "rounding": {
+     "mode": "none",
+     "to": 1
+    },
+    "label_en": "Arrears (entered)",
+    "label_gu": "તફાવત (દાખલ)",
+    "short_gu": "તફાવત"
+   },
+   {
+    "key": "nps",
+    "kind": "deduction",
+    "formula": "IF(pay.scheme = \"NPS\", pay_for_contribution * nps_employee_rate / 100, 0)",
+    "rounding": {
+     "mode": "up",
+     "to": 1
+    },
+    "label_en": "NPS (employee)",
+    "label_gu": "એન.પી.એસ. (કર્મચારી)",
+    "short_gu": "NPS",
+    "reference": "VERIFY: rounding of NPS contribution"
+   },
+   {
+    "key": "gpf",
+    "kind": "deduction",
+    "manual": true,
+    "formula": "IF(OR(pay.scheme = \"GPF\", pay.scheme = \"OPS\"), basic * gpf_min_rate / 100, 0)",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "GPF subscription",
+    "label_gu": "જી.પી.એફ. ફાળો",
+    "short_gu": "GPF",
+    "note": "Default is the minimum subscription; enter the amount the employee chose.",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "cpf",
+    "kind": "deduction",
+    "formula": "IF(pay.scheme = \"CPF\", pay_for_contribution * cpf_rate / 100, 0)",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "CPF contribution",
+    "label_gu": "સી.પી.એફ. ફાળો",
+    "short_gu": "CPF",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "pt",
+    "kind": "deduction",
+    "formula": "IF(gross >= pt_threshold, pt_amount, 0)",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "Professional tax",
+    "label_gu": "વ્યવસાય વેરો",
+    "short_gu": "વ્ય.વે.",
+    "reference": "VERIFY: Gujarat PT slab"
+   },
+   {
+    "key": "gis",
+    "kind": "deduction",
+    "manual": true,
+    "formula": "gis_amount",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "Group insurance",
+    "label_gu": "જૂથ વીમો",
+    "short_gu": "જૂ.વી.",
+    "reference": "VERIFY"
+   },
+   {
+    "key": "income_tax",
+    "kind": "deduction",
+    "manual": true,
+    "formula": "0",
+    "rounding": {
+     "mode": "nearest",
+     "to": 1
+    },
+    "label_en": "Income tax (TDS, entered)",
+    "label_gu": "આવકવેરો (TDS, દાખલ)",
+    "short_gu": "આ.વે.",
+    "note": "Enter the monthly TDS worked out from the employee's declaration."
+   },
+   {
+    "key": "other_deduction",
+    "kind": "deduction",
+    "manual": true,
+    "formula": "0",
+    "rounding": {
+     "mode": "none",
+     "to": 1
+    },
+    "label_en": "Other deductions (entered)",
+    "label_gu": "અન્ય કપાત (દાખલ)",
+    "short_gu": "અન્ય"
+   },
+   {
+    "key": "nps_employer",
+    "kind": "employer",
+    "formula": "IF(pay.scheme = \"NPS\", pay_for_contribution * nps_employer_rate / 100, 0)",
+    "rounding": {
+     "mode": "up",
+     "to": 1
+    },
+    "label_en": "NPS employer contribution",
+    "label_gu": "એન.પી.એસ. સરકારી ફાળો",
+    "short_gu": "NPS સરકાર",
+    "reference": "VERIFY"
+   }
+  ]
+ }
+}

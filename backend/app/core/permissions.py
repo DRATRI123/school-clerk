@@ -31,6 +31,10 @@ PERMISSIONS = {
     "leave.write": "Enter leave applications, openings and adjustments",
     "leave.approve": "Approve, reject or cancel leave",
     "leave.policy.manage": "Edit and approve leave policies",
+    "salary.read": "View salary runs, pay slips and statements",
+    "salary.write": "Prepare salary and arrear runs (inputs, overrides)",
+    "salary.check": "Check and lock salary runs prepared by others",
+    "salary.rules.manage": "Edit and approve salary packs (pay matrix, allowances, deductions)",
     "audit.read": "View audit log",
     "member.manage": "Manage users and roles",
     "settings.manage": "Manage workspace settings",
@@ -66,6 +70,8 @@ BUILTIN_ROLES: dict[str, dict] = {
             "pension.write",
             "leave.read",
             "leave.write",
+            "salary.read",
+            "salary.write",
         },
     },
     "clerk": {
@@ -87,6 +93,8 @@ BUILTIN_ROLES: dict[str, dict] = {
             "pension.write",
             "leave.read",
             "leave.write",
+            "salary.read",
+            "salary.write",
         },
     },
     "data_entry": {

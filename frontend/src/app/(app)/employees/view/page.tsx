@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, Landmark, Pencil, Plus } from "lucide-react";
+import { CalendarDays, CheckCircle2, IndianRupee, Landmark, Pencil, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
@@ -257,6 +257,13 @@ function EmployeeView() {
               <Link href={`/leave/employee/?id=${id}`}>
                 <Button variant="secondary">
                   <CalendarDays size={14} /> {t("leaveAccount")}
+                </Button>
+              </Link>
+            )}
+            {can("salary.read") && (
+              <Link href={`/salary/employee/?id=${id}`}>
+                <Button variant="secondary">
+                  <IndianRupee size={14} /> {t("annualStatement")}
                 </Button>
               </Link>
             )}

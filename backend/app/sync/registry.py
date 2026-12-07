@@ -22,6 +22,9 @@ from app.models import (
     LeavePolicy,
     PensionCase,
     RulePack,
+    SalaryLine,
+    SalaryPack,
+    SalaryRun,
     School,
     ServiceEvent,
 )
@@ -111,6 +114,30 @@ ENTITIES: dict[str, EntitySpec] = {
             locked_when=("status", frozenset({"approved", "rejected", "cancelled"})),
         ),
         EntitySpec("leave_adjustment", LeaveAdjustment, policy="strict"),
+        EntitySpec(
+            "salary_pack",
+            SalaryPack,
+            policy="strict",
+            guarded={f: "salary.rules.manage" for f in ("status", "approved_by", "approved_at", "approval_note")},
+            locked_when=("status", frozenset({"approved", "retired"})),
+        ),
+        EntitySpec(
+            "salary_run",
+            SalaryRun,
+            policy="strict",
+            guarded={
+                f: "salary.check"
+                for f in ("status", "checked_by", "checked_at", "check_note", "locked_by", "locked_at")
+            },
+            locked_when=("status", frozenset({"checked", "locked"})),
+        ),
+        EntitySpec(
+            "salary_line",
+            SalaryLine,
+            policy="strict",
+            guarded={"status": "salary.check"},
+            locked_when=("status", frozenset({"frozen"})),
+        ),
     ]
 }
 
@@ -128,6 +155,9 @@ ENTITY_PERMISSIONS = {
     "leave_policy": ("leave.read", "leave.policy.manage"),
     "leave_application": ("leave.read", "leave.write"),
     "leave_adjustment": ("leave.read", "leave.write"),
+    "salary_pack": ("salary.read", "salary.rules.manage"),
+    "salary_run": ("salary.read", "salary.write"),
+    "salary_line": ("salary.read", "salary.write"),
 }
 
 
