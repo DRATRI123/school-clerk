@@ -31,6 +31,8 @@ PERMISSIONS = {
     "leave.write": "Enter leave applications, openings and adjustments",
     "leave.approve": "Approve, reject or cancel leave",
     "leave.policy.manage": "Edit and approve leave policies",
+    "report.read": "View and run reports",
+    "report.design": "Design and save reports",
     "audit.read": "View audit log",
     "member.manage": "Manage users and roles",
     "settings.manage": "Manage workspace settings",
@@ -39,7 +41,7 @@ PERMISSIONS = {
 
 ALL = frozenset(PERMISSIONS)
 
-_READ = {"school.read", "employee.read", "service.read", "form.read"}
+_READ = {"school.read", "employee.read", "service.read", "form.read", "report.read"}
 
 BUILTIN_ROLES: dict[str, dict] = {
     "owner": {"name_en": "Owner", "name_gu": "માલિક", "permissions": ALL},
@@ -66,6 +68,7 @@ BUILTIN_ROLES: dict[str, dict] = {
             "pension.write",
             "leave.read",
             "leave.write",
+            "report.design",
         },
     },
     "clerk": {
@@ -87,6 +90,7 @@ BUILTIN_ROLES: dict[str, dict] = {
             "pension.write",
             "leave.read",
             "leave.write",
+            "report.design",
         },
     },
     "data_entry": {

@@ -21,6 +21,7 @@ from app.models import (
     LeaveApplication,
     LeavePolicy,
     PensionCase,
+    ReportDefinition,
     RulePack,
     School,
     ServiceEvent,
@@ -111,6 +112,7 @@ ENTITIES: dict[str, EntitySpec] = {
             locked_when=("status", frozenset({"approved", "rejected", "cancelled"})),
         ),
         EntitySpec("leave_adjustment", LeaveAdjustment, policy="strict"),
+        EntitySpec("report_definition", ReportDefinition),
     ]
 }
 
@@ -128,6 +130,7 @@ ENTITY_PERMISSIONS = {
     "leave_policy": ("leave.read", "leave.policy.manage"),
     "leave_application": ("leave.read", "leave.write"),
     "leave_adjustment": ("leave.read", "leave.write"),
+    "report_definition": ("report.read", "report.design"),
 }
 
 

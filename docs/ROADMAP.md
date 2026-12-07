@@ -82,8 +82,27 @@ Still to do in this phase:
 * **School administration (Part 15).** Student master, GR/admission register, LC,
   bonafide and character certificates, attendance, inward/outward, stock, library,
   grant and inspection registers.
-* **Report builder (Part 16).** Visual query builder over the permitted data model,
-  with grouping, subtotals, charts, and XLSX/PDF output.
+* **Report builder (Part 16).** First version done: a declarative JSON query
+  (validated with Pydantic, never SQL) over every registered entity, compiled onto
+  `RecordService.query` so tenant isolation, read permissions, soft deletes and
+  school scope always apply. Columns may reach related records through known
+  foreign keys (`employee.name_gu`, `employee.school.name_en`; the related entity
+  needs its own read permission). Filters: equals/compare, between, in, contains,
+  empty, and relative periods (this month, this/last financial year, next 90 days…),
+  with optional run-time parameters. Group by up to three fields with count, sum,
+  average, min and max computed exactly in `Decimal`, per-group subtotals, grand
+  total and bar/line/pie chart series. Sensitive fields are masked without
+  `employee.sensitive.read` and can never be filtered, grouped, sorted or totalled.
+  Saved reports (`report_definition`, synced) are private to their author or
+  shared with the workspace. XLSX (Gujarati headers, Indian grouping) and PDF
+  export; universal search across employees, schools, forms and reports.
+  Permissions `report.read` / `report.design`. API under `/api/v1/reports`, UI under
+  Reports. **Still to do:** custom (`custom` JSON) fields and computed columns,
+  cross-entity joins beyond foreign keys (e.g. employees with their leave totals),
+  pivot/cross-tab layout, scheduled reports, report-level permissions beyond
+  owner/shared (sync currently delivers private report definitions to every device
+  of the workspace), and SQL-side aggregation for very large data sets (runs read
+  at most 20,000 rows).
 * **Document management (Part 17).** Uploads, versioning, previews, retention
   policies, S3-compatible storage driver.
 * **Workflow engine (Part 18).** Configurable steps, task inbox, notifications.
