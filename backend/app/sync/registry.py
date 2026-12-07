@@ -11,6 +11,9 @@ from sqlalchemy import Date, DateTime, Numeric, Uuid, inspect
 
 from app.core import crypto
 from app.models import (
+    AcademicYear,
+    AttendanceDay,
+    Correspondence,
     CustomFieldDefinition,
     DocumentRecord,
     DocumentTemplate,
@@ -24,12 +27,14 @@ from app.models import (
     LeavePolicy,
     Notification,
     PensionCase,
-    RetentionPolicy,
     ReportDefinition,
+    RetentionPolicy,
     RulePack,
     School,
     ServiceEvent,
     StoredFile,
+    Student,
+    StudentCertificate,
     WorkflowDefinition,
     WorkflowInstance,
     WorkflowTask,
@@ -59,6 +64,13 @@ class EntitySpec:
     locked_when: tuple[str, frozenset[str]] | None = None
     # extra permission needed to delete (tombstone) a record, via the API or a sync push
     delete_permission: str | None = None
+    # Rows carry school_id and are restricted by Membership.school_ids.
+    school_scoped: bool = False
+    # Permission that reveals the ``sensitive`` fields (others see them masked).
+    sensitive_read: str = "employee.sensitive.read"
+    # Field groups that must be unique among the workspace's rows (deleted rows included,
+    # matching the database constraint); checked before writing for a clear error.
+    unique: tuple[tuple[str, ...], ...] = ()
 
     def is_locked(self, obj) -> bool:
         return self.locked_when is not None and getattr(obj, self.locked_when[0]) in self.locked_when[1]
@@ -86,6 +98,7 @@ ENTITIES: dict[str, EntitySpec] = {
                 **{f: "employee.sensitive.write" for f in ("aadhaar", "pan", "bank_account_number")},
             },
             strict_fields=frozenset(EMPLOYEE_FINANCIAL),
+            school_scoped=True,
         ),
         EntitySpec("service_event", ServiceEvent, policy="strict"),
         EntitySpec("custom_field", CustomFieldDefinition),
@@ -151,6 +164,37 @@ ENTITIES: dict[str, EntitySpec] = {
         EntitySpec("workflow_task", WorkflowTask, policy="strict"),
         EntitySpec("notification", Notification),
         EntitySpec("report_definition", ReportDefinition),
+        # --- school administration
+        EntitySpec("academic_year", AcademicYear, school_scoped=True, unique=(("school_id", "label"),)),
+        EntitySpec(
+            "student",
+            Student,
+            sensitive=frozenset({"aadhaar"}),
+            guarded={"aadhaar": "student.sensitive.write"},
+            school_scoped=True,
+            sensitive_read="student.sensitive.read",
+            unique=(("school_id", "gr_number"),),
+        ),
+        EntitySpec(
+            "student_certificate",
+            StudentCertificate,
+            policy="strict",
+            locked_when=("status", frozenset({"issued"})),
+            school_scoped=True,
+            unique=(("school_id", "kind", "academic_year", "serial_number", "copy_number"),),
+        ),
+        EntitySpec(
+            "attendance_day",
+            AttendanceDay,
+            school_scoped=True,
+            unique=(("school_id", "on_date", "standard", "division"),),
+        ),
+        EntitySpec(
+            "correspondence",
+            Correspondence,
+            school_scoped=True,
+            unique=(("school_id", "direction", "register_year", "serial_number"),),
+        ),
     ]
 }
 
@@ -177,7 +221,14 @@ ENTITY_PERMISSIONS = {
     "workflow_task": ("workflow.read", "workflow.engine"),
     "notification": ("workflow.read", "workflow.engine"),
     "report_definition": ("report.read", "report.design"),
+    "academic_year": ("student.read", "school.write"),
+    "student": ("student.read", "student.write"),
+    "student_certificate": ("student.read", "certificate.issue"),
+    "attendance_day": ("student.read", "attendance.write"),
+    "correspondence": ("register.read", "register.write"),
 }
+
+MODEL_SPECS = {s.model: s for s in ENTITIES.values()}
 
 
 def to_json(value):

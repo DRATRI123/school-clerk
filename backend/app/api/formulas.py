@@ -159,7 +159,7 @@ def make_resolver(ctx: WorkspaceContext, master: dict):
             except Exception as exc:
                 raise PermissionError(str(exc)) from exc
         spec = ENTITIES[entity]
-        if field in spec.sensitive and not ctx.actor.can("employee.sensitive.read"):
+        if field in spec.sensitive and not ctx.actor.can(spec.sensitive_read):
             raise PermissionError(field)
         if field.startswith("custom."):
             return (data.get("custom") or {}).get(field[7:])

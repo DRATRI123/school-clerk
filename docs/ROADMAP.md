@@ -79,9 +79,27 @@ Still to do in this phase:
   verified Gujarat policy (see open question 5), public-holiday calendar, leave
   encashment on LTC/surrender, application workflow through the workflow engine,
   and leave forms/orders as template packs.
-* **School administration (Part 15).** Student master, GR/admission register, LC,
-  bonafide and character certificates, attendance, inward/outward, stock, library,
-  grant and inspection registers.
+* **School administration (Part 15) — done (first version).** School-scoped student
+  master (GR number unique per school, Gujarati/English names, parents and guardian,
+  date of birth in figures and in Gujarati and English words, caste category,
+  religion, encrypted and masked Aadhaar, UDISE+ student ID, admission and current
+  standard/division, status). Academic-year master per school. General Register view
+  and XLSX export in GR order. Leaving, bonafide and character certificates numbered
+  per school, kind and academic year (`LC/2026-27/0001`), frozen once issued with a
+  snapshot of the student and school data; one original LC per student (issuing it
+  marks the student as left), duplicates keep the number and print "DUPLICATE" with
+  the reason. Built-in bilingual layouts printed to PDF with the embedded Gujarati
+  font, or the school's own Word template with `{{student.*}}`, `{{school.*}}` and
+  `{{certificate.*}}`. Daily attendance per standard/division with holidays and a
+  monthly register with daily and per-student totals (XLSX). Inward/outward register
+  numbered per school, direction and calendar year, with XLSX export. API under
+  `/api/v1/school`, UI under Students, General Register, Attendance and Inward /
+  outward. **Still to do:** stock, library, grant and inspection registers;
+  promotion of a class to the next standard at year end; student photos and
+  document uploads; certificate cancellation; offline-safe serial numbers (devices
+  should request numbers from the server); confirmation of the Gujarati number
+  spellings and the LC layout against the department's prescribed format (open
+  question 6).
 * **Report builder (Part 16).** First version done: a declarative JSON query
   (validated with Pydantic, never SQL) over every registered entity, compiled onto
   `RecordService.query` so tenant isolation, read permissions, soft deletes and
@@ -143,3 +161,8 @@ usage analytics, Android app, and multi-State rule packs beyond Gujarat.
    maximum (300?), HPL credit, CL count and whether CL excludes Sundays and holidays,
    maternity leave days, and how EOL reduces EL credit. The sample policy uses these
    guesses and is a draft.
+6. School certificates: please confirm the prescribed LC format and fields (is Aadhaar
+   printed, masked or omitted?), the academic year start (June is assumed when a school
+   has no academic-year entry), certificate numbering (per academic year, prefixes
+   LC/BC/CC), whether the inward/outward register is numbered per calendar or financial
+   year (calendar year is used), and the Gujarati spellings of numbers in words.

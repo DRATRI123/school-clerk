@@ -124,7 +124,7 @@ def record_history(collection: str, record_id: uuid.UUID, ctx: WorkspaceContext 
     svc = ctx.records
     svc.get(entity, record_id, include_deleted=True)  # permission + existence check
     spec = ENTITIES[entity]
-    sens = ctx.actor.can("employee.sensitive.read")
+    sens = ctx.actor.can(spec.sensitive_read)
     revs = ctx.db.scalars(
         select(RecordRevision)
         .where(RecordRevision.entity == entity, RecordRevision.record_id == record_id)

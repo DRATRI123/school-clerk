@@ -1,18 +1,21 @@
 import {
   ArrowLeftRight,
   BarChart3,
+  BookOpen,
+  CalendarCheck,
   CalendarDays,
   FileSpreadsheet,
   FileText,
   FolderOpen,
+  GraduationCap,
   Inbox,
   Landmark,
   LayoutDashboard,
-  type LucideIcon,
   ScrollText,
   Settings,
   Sigma,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 
 import type { Key } from "@/lib/i18n";
@@ -31,4 +34,8 @@ export const NAV: { href: string; label: Key; icon: LucideIcon; perm?: string }[
   { href: "/files/", label: "files", icon: FolderOpen, perm: "file.read" },
   { href: "/workflow/", label: "workflow", icon: Inbox, perm: "workflow.read" },
   { href: "/reports/", label: "reports", icon: BarChart3, perm: "report.read" },
+  { href: "/students/", label: "students", icon: GraduationCap, perm: "student.read" },
+  { href: "/students/gr/", label: "grRegister", icon: BookOpen, perm: "student.read" },
+  { href: "/students/attendance/", label: "attendance", icon: CalendarCheck, perm: "student.read" },
+  { href: "/registers/", label: "inwardOutward", icon: Inbox, perm: "register.read" },
 ];

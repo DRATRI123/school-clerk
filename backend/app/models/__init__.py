@@ -14,6 +14,13 @@ from app.models.files import DocumentRecord, DocumentVersion, RetentionPolicy, S
 from app.models.leave import LeaveAdjustment, LeaveApplication, LeavePolicy  # noqa: F401
 from app.models.pension import PensionCase, RulePack  # noqa: F401
 from app.models.report import ReportDefinition  # noqa: F401
+from app.models.school_admin import (  # noqa: F401
+    AcademicYear,
+    AttendanceDay,
+    Correspondence,
+    Student,
+    StudentCertificate,
+)
 from app.models.sync import (  # noqa: F401
     AuditEvent,
     ChangeLog,

@@ -124,7 +124,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def scope_error(request: Request, exc: TenantScopeError):
         return JSONResponse({"error": {"code": "forbidden", "message": "Access denied"}}, status_code=403)
 
-    from app.api import admin, auth, documents, files, formulas, leave, pension, records, reports, sync, workflow
+    from app.api import (
+        admin,
+        auth,
+        documents,
+        files,
+        formulas,
+        leave,
+        pension,
+        records,
+        reports,
+        school_admin,
+        sync,
+        workflow,
+    )
 
     v1 = "/api/v1"
     app.include_router(auth.router, prefix=v1)
@@ -137,6 +150,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(files.router, prefix=v1)
     app.include_router(workflow.router, prefix=v1)
     app.include_router(reports.router, prefix=v1)
+    app.include_router(school_admin.router, prefix=v1)
     app.include_router(admin.platform, prefix=v1)
     app.include_router(records.router, prefix=v1 + "/data")
 

@@ -32,7 +32,17 @@ from app.models import (
     SyncReceipt,
 )
 
-from .registry import ENTITIES, ENTITY_PERMISSIONS, EntitySpec, from_json, protect, reveal, serialize, to_json
+from .registry import (
+    ENTITIES,
+    ENTITY_PERMISSIONS,
+    MODEL_SPECS,
+    EntitySpec,
+    from_json,
+    protect,
+    reveal,
+    serialize,
+    to_json,
+)
 
 
 class ServiceError(Exception):
@@ -120,14 +130,14 @@ class RecordService:
         spec = spec_for(entity)
         self.actor.require(ENTITY_PERMISSIONS[entity][0])
         stmt = select(spec.model).where(spec.model.deleted_at.is_(None))
-        if spec.model is Employee and self.actor.school_ids is not None:
-            stmt = stmt.where(Employee.school_id.in_([_uuid(x) for x in self.actor.school_ids]))
+        if spec.school_scoped and self.actor.school_ids is not None:
+            stmt = stmt.where(spec.model.school_id.in_([_uuid(x) for x in self.actor.school_ids]))
         return stmt
 
     def to_dict(self, entity: str, obj) -> dict:
         spec = spec_for(entity)
         data = serialize(spec, obj)
-        return reveal(spec, protect(spec, data), include_sensitive=self.actor.can("employee.sensitive.read"))
+        return reveal(spec, protect(spec, data), include_sensitive=self.actor.can(spec.sensitive_read))
 
     # ----------------------------------------------------------- writes ----
     def create(self, entity: str, fields: dict, record_id=None):
@@ -138,6 +148,7 @@ class RecordService:
         if self.s.get(spec.model, rid) is not None:
             raise VersionConflict(f"{entity} {rid} already exists")
         self._check_limits(spec)
+        self._check_unique(spec, clean, None)
         obj = spec.model(id=rid, **clean)
         obj.version = 1 if self.mode == "cloud" else 0
         obj.updated_by = self.actor.user_id
@@ -166,6 +177,7 @@ class RecordService:
         if not changed:
             return obj
         base = obj.version
+        self._check_unique(spec, {k: clean[k] for k in changed}, obj)
         self._apply(obj, {k: clean[k] for k in changed})
         if not self._school_ok(obj):
             raise Forbidden("Not permitted for this school")
@@ -231,8 +243,30 @@ class RecordService:
         if self.mode == "cloud":
             obj.version += 1
 
+    def _check_unique(self, spec: EntitySpec, values: dict, obj) -> None:
+        """Clear 409 instead of a database integrity error (GR numbers, serial numbers)."""
+        for group in spec.unique:
+            if not set(group) & set(values):
+                continue
+            current = {f: values[f] if f in values else getattr(obj, f, None) for f in group}
+            if any(v is None for v in current.values()):
+                continue
+            stmt = select(spec.model.id).where(*(getattr(spec.model, f) == v for f, v in current.items()))
+            if obj is not None:
+                stmt = stmt.where(spec.model.id != obj.id)
+            with self.s.no_autoflush:
+                taken = self.s.scalars(stmt.limit(1)).first()
+            if taken is not None:
+                shown = ", ".join(f"{f}={to_json(v)}" for f, v in current.items() if f != "school_id")
+                raise VersionConflict(
+                    f"Another {spec.name.replace('_', ' ')} already has {shown}",
+                    code="duplicate",
+                    details={"fields": list(group), "existing_id": str(taken)},
+                )
+
     def _school_ok(self, obj) -> bool:
-        if self.actor.school_ids is None or not isinstance(obj, Employee) or obj.school_id is None:
+        spec = MODEL_SPECS.get(type(obj))
+        if self.actor.school_ids is None or spec is None or not spec.school_scoped or obj.school_id is None:
             return True
         return str(obj.school_id) in {str(x) for x in self.actor.school_ids}
 
@@ -426,6 +460,7 @@ class RecordService:
                 )
         elif differing:
             base = obj.version
+            self._check_unique(spec, {k: clean[k] for k in differing}, obj)
             self._apply(obj, {k: clean[k] for k in differing})
             if not self._school_ok(obj):
                 raise Forbidden("Not permitted for this school")
@@ -462,7 +497,7 @@ class RecordService:
         return out
 
     def _sync_view(self, spec: EntitySpec, obj) -> dict:
-        data = serialize(spec, obj, include_sensitive=self.actor.can("employee.sensitive.read"))
+        data = serialize(spec, obj, include_sensitive=self.actor.can(spec.sensitive_read))
         return data
 
     def pull(self, since: int, limit: int) -> dict:
@@ -536,6 +571,7 @@ class RecordService:
             changed = self._changed(spec, obj, clean)
             if changed:
                 base = obj.version
+                self._check_unique(spec, {k: clean[k] for k in changed}, obj)
                 self._apply(obj, {k: clean[k] for k in changed})
                 self._bump(obj)
                 self._after_write(
@@ -561,7 +597,7 @@ class RecordService:
 
     def conflict_view(self, c: SyncConflict) -> dict:
         spec = spec_for(c.entity)
-        sens = self.actor.can("employee.sensitive.read")
+        sens = self.actor.can(spec.sensitive_read)
         client = reveal(spec, c.client_data, include_sensitive=sens)
         server = reveal(spec, c.server_data, include_sensitive=sens)
         rows = [
