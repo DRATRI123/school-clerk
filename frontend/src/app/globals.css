@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@import "@fontsource/noto-sans-gujarati/400.css";
+@import "@fontsource/noto-sans-gujarati/500.css";
+@import "@fontsource/noto-sans-gujarati/600.css";
+@import "@fontsource/noto-sans-gujarati/700.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens: a calm, document-like palette (navy ink on paper). */
+:root {
+  --background: oklch(0.985 0.003 250);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.967 0.006 250);
+  --foreground: oklch(0.22 0.03 260);
+  --muted: oklch(0.52 0.02 260);
+  --border: oklch(0.91 0.008 260);
+  --primary: oklch(0.42 0.12 258);
+  --primary-foreground: oklch(0.99 0 0);
+  --accent: oklch(0.95 0.025 258);
+  --danger: oklch(0.55 0.2 27);
+  --warning: oklch(0.72 0.15 75);
+  --success: oklch(0.56 0.13 155);
+  --ring: oklch(0.62 0.13 258);
+}
+
+.dark {
+  --background: oklch(0.17 0.015 260);
+  --surface: oklch(0.21 0.017 260);
+  --surface-2: oklch(0.25 0.018 260);
+  --foreground: oklch(0.94 0.008 260);
+  --muted: oklch(0.7 0.015 260);
+  --border: oklch(0.31 0.018 260);
+  --primary: oklch(0.72 0.12 258);
+  --primary-foreground: oklch(0.17 0.02 260);
+  --accent: oklch(0.29 0.04 258);
+  --danger: oklch(0.68 0.18 27);
+  --warning: oklch(0.78 0.14 75);
+  --success: oklch(0.7 0.13 155);
+  --ring: oklch(0.72 0.12 258);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-ring: var(--ring);
+  --font-sans: "Noto Sans Gujarati", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "Consolas", monospace;
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  /* Gujarati matras need a little more line height than Latin text */
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

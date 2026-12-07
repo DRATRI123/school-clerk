@@ -214,3 +214,36 @@ def compute(form_id: uuid.UUID, body: ComputeIn, ctx: WorkspaceContext = Depends
         out["submission_id"] = str(sub.id)
         out["submission_version"] = sub.version
     return out
+
+
+class PreviewIn(BaseModel):
+    definition: dict
+    values: dict = Field(default_factory=dict)
+    employee_id: uuid.UUID | None = None
+    school_id: uuid.UUID | None = None
+    as_of: dt.date | None = None
+
+
+@router.post("/forms/preview")
+def preview(body: PreviewIn, ctx: WorkspaceContext = Depends(workspace_context)):
+    """Live preview for the form builder: compute an unsaved definition. Nothing is stored."""
+    ctx.require("form.read")
+    form = _form(body.definition)
+    analysis = analyze_form(form, _custom_types(ctx))
+    master = master_context(ctx, body.employee_id, body.school_id)
+    res = compute_form(
+        form, body.values, master, today=body.as_of, resolver=make_resolver(ctx, master), analysis=analysis
+    )
+    return {
+        "ok": res.ok,
+        "values": to_jsonable(res.values),
+        "errors": res.errors,
+        "visible": res.visible,
+        "trace": res.trace,
+        "analysis": {
+            "errors": analysis.errors,
+            "evaluation_order": analysis.order,
+            "dependencies": analysis.dependencies,
+            "mappings": analysis.mappings,
+        },
+    }

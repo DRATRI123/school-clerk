@@ -362,6 +362,9 @@ class RecordService:
                 conflict_reason, conflict_fields = "modified_on_server", sorted(server_changed)
             elif spec.policy == "strict" and server_changed and differing:
                 conflict_reason, conflict_fields = "concurrent_edit_strict", differing
+            elif set(differing) & spec.strict_fields and server_changed & spec.strict_fields:
+                conflict_reason = "concurrent_edit_strict"
+                conflict_fields = sorted((set(differing) | server_changed) & spec.strict_fields)
             else:
                 overlap = sorted(set(differing) & server_changed)
                 if overlap:

@@ -35,6 +35,10 @@ class EntitySpec:
     sensitive: frozenset[str] = frozenset()
     # fields that need extra permission to change
     guarded: dict | None = None
+    # Field group treated strictly inside a "merge" entity: if both the device and
+    # the server changed any field of this group, a human must decide, so that e.g.
+    # basic_pay and pay_level are never merged from two different pay fixations.
+    strict_fields: frozenset[str] = frozenset()
 
     @property
     def fields(self) -> list[str]:
@@ -58,6 +62,7 @@ ENTITIES: dict[str, EntitySpec] = {
                 **{f: "employee.financial.write" for f in EMPLOYEE_FINANCIAL},
                 **{f: "employee.sensitive.write" for f in ("aadhaar", "pan", "bank_account_number")},
             },
+            strict_fields=frozenset(EMPLOYEE_FINANCIAL),
         ),
         EntitySpec("service_event", ServiceEvent, policy="strict"),
         EntitySpec("custom_field", CustomFieldDefinition),

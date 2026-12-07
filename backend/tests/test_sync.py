@@ -214,3 +214,15 @@ def test_outbox_stores_sensitive_values_encrypted(node):
     with node.session() as s:
         e = s.scalars(select(OutboxEntry)).one()
         assert e.fields["pan"].startswith("gAAAA")
+
+
+def test_pay_fields_are_reviewed_together(owner):
+    emp = owner.post("/api/v1/data/employees", json={"fields": {"name_en": "A", "basic_pay": "40000"}}).json()
+    owner.patch(f"/api/v1/data/employees/{emp['id']}", json={"fields": {"pay_level": "L-7"}})
+    # device changed basic_pay from the old version: a different field, but the same pay group
+    [res] = push(owner, change("employee", emp["id"], 1, {"basic_pay": "45000"}))
+    assert res["status"] == "conflict" and res["reason"] == "concurrent_edit_strict"
+    assert res["fields"] == ["basic_pay", "pay_level"]
+    # a non-financial field from the same stale version still merges
+    [res] = push(owner, change("employee", emp["id"], 1, {"mobile": "9"}))
+    assert res["status"] == "merged"

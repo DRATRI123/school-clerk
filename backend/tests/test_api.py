@@ -308,3 +308,23 @@ def test_isolation_applies_inside_subqueries(client, app):
         sub = select(Employee).subquery()
         assert s.scalar(select(func.count()).select_from(sub)) == 0
         assert s.scalar(select(func.count(Employee.id))) == 0
+
+
+def test_form_preview_unsaved_definition(owner):
+    emp = create_employee(owner)
+    definition = {
+        "key": "draft",
+        "title_en": "Draft",
+        "fields": [
+            {"key": "basic", "type": "currency", "label_en": "Basic", "source": "employee.basic_pay"},
+            {"key": "da", "type": "formula", "label_en": "DA", "formula": "ROUND(PERCENT(basic, rate))"},
+            {"key": "rate", "type": "percentage", "label_en": "Rate"},
+        ],
+    }
+    r = owner.post(
+        "/api/v1/forms/preview", json={"definition": definition, "values": {"rate": 50}, "employee_id": emp["id"]}
+    ).json()
+    assert r["values"]["da"] == "22500" and r["analysis"]["evaluation_order"] == ["da"]
+    bad = {**definition, "fields": [{"key": "x", "type": "formula", "label_en": "X", "formula": "x + 1"}]}
+    r = owner.post("/api/v1/forms/preview", json={"definition": bad}).json()
+    assert not r["ok"] and r["analysis"]["errors"][0]["code"] == "circular_reference"

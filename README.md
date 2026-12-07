@@ -5,8 +5,8 @@ automation for school clerks, headmasters, accountants and educational trusts.
 It starts with Gujarat and is built so other States can be added. It works offline
 on the desktop and syncs to the cloud.
 
-> **Status:** Phase 1, the core platform (backend). The UI, desktop shell and the
-> pension, salary and leave modules come next. See [docs/ROADMAP.md](docs/ROADMAP.md)
+> **Status:** Phase 1 (core platform backend) and most of Phase 2 (web UI) are done.
+> The desktop shell and the pension, salary and leave modules come next. See [docs/ROADMAP.md](docs/ROADMAP.md)
 > for the part-by-part status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for
 > the design.
 
@@ -39,6 +39,16 @@ on the desktop and syncs to the cloud.
   `{{basic_pay | words}}`, repeating rows). PDFs come out of headless Chromium with
   correctly shaped Gujarati in an embedded font, and Excel exports have Gujarati
   headers and Indian number grouping. Issued documents are immutable snapshots.
+* **Web app (Gujarati first, English toggle, light/dark).** Sign-up and login with
+  MFA, workspace switcher, command palette (Ctrl+K), dashboard with upcoming
+  retirements, employee list/profile/edit with masked sensitive fields, service book
+  timeline with approval, change history, a formula playground with syntax
+  highlighting and live validation, a **drag-and-drop form builder** (palette,
+  canvas, properties, undo/redo, live preview computed by the server, calculation
+  order and mapping report), Word template upload and document generation, Excel
+  export, a sync conflict screen with field-by-field choice, audit log, members,
+  signed-in devices and MFA setup. Built as a static export, so the same files serve
+  from Nginx, the PWA and the desktop shell.
 
 ## Quick start (development)
 
@@ -49,11 +59,22 @@ pip install -e ".[dev,pdf]"
 python -m playwright install chromium          # only needed for PDF output
 uvicorn app.asgi:app --reload                  # SQLite in ./data by default
 # API docs: http://localhost:8000/api/docs
-pytest -q                                      # 71 tests
+pytest -q                                      # 73 tests
 SCP_TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost/db pytest -q   # same suite on PostgreSQL
 ```
 
-First calls:
+Web app (in a second terminal):
+
+```bash
+cd frontend
+npm install
+NEXT_PUBLIC_API_URL=http://localhost:8000 npm run dev     # http://localhost:3000
+# or the production build, served with an /api proxy like Nginx does:
+npm run build && node e2e/serve.mjs                       # http://127.0.0.1:3000
+npm run e2e        # end-to-end smoke test (backend on :8000, after npm run build)
+```
+
+First API calls:
 
 ```bash
 curl -X POST localhost:8000/api/v1/auth/register -H 'content-type: application/json' \
@@ -80,6 +101,10 @@ backend/app/forms       form schema, master-field catalogue, computation engine
 backend/app/sync        RecordService (single write path), sync registry, offline client
 backend/app/documents   DOCX / XLSX / PDF renderers, Gujarati fonts (SIL OFL)
 backend/app/api         FastAPI routers
+frontend/src/app        Next.js pages (static export; ids in ?id= query params)
+frontend/src/components UI kit, app shell, form builder, formula editor
+frontend/src/lib        API client (token refresh, workspace header), i18n, session
+frontend/e2e            static server with /api proxy, Playwright smoke test
 backend/alembic         database migrations
 deploy/                 Nginx config, backup script
 docs/                   architecture and roadmap

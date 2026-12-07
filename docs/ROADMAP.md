@@ -8,13 +8,13 @@ named pieces are missing.
 
 | Part | Area | Status | What exists / what is missing |
 |---|---|---|---|
-| 2 | Architecture | Partial | Backend, migrations, Docker, Nginx, CI, backups done. **Missing:** Next.js frontend, PWA, Tauri shell |
+| 2 | Architecture | Partial | Backend, migrations, Docker, Nginx, CI, backups done. Next.js web app done. **Missing:** PWA service worker, Tauri shell |
 | 3 | Multi-tenant SaaS | Done (backend) | Tenants, workspaces, 4 account types, query-level isolation, RBAC, school scoping, plans and limits, audit. **Missing:** per-tenant export/restore tooling |
-| 4 | Offline and sync | Done (engine) | Push/pull, idempotency, tombstones, field-level conflicts, strict entities, resolution API, outbox client with backoff, sync status and history. **Missing:** desktop UI indicator, conflict-resolution screen, browser (PWA) offline store |
+| 4 | Offline and sync | Done (engine) | Push/pull, idempotency, tombstones, field-level conflicts, strict entities, resolution API, outbox client with backoff, sync status and history. Sync indicator and conflict-resolution screen done. **Missing:** browser (PWA) offline store |
 | 5 | Data model | Partial | Tenant, Workspace, School, User, Role/Permission, Employee, ServiceEvent, CustomField, Form, FormSubmission, FormulaDefinition, Template, GeneratedDocument, Audit. **Missing:** Student, Guardian, Department/Designation/Subject masters, AcademicYear, SalaryRecord, PayRevision, LeaveRecord, PensionRecord, Nomination |
 | 6 | Employee master | Partial | Personal, employment and financial fields, encrypted Aadhaar/PAN/bank, custom fields. **Missing:** structured qualifications, training, exams, awards (use custom fields until then) |
-| 7 | Form builder | Partial (backend) | All 30 field types in the schema; formulas, conditional visibility, validation, dependent dropdowns, repeating tables, layout sections and tabs, role-editable fields. **Missing:** drag-and-drop builder UI, undo/redo, file/photo/signature/QR upload handling |
-| 8 | Formula engine | Done (backend) | Safe AST engine, 50+ functions, Decimal math, dates, cross-record LOOKUP/REFERENCE with permissions, dependency graph, cycle detection, limits, effective-dated versions, calculation trace, bilingual docs. **Missing:** visual formula builder UI with syntax highlighting |
+| 7 | Form builder | Partial | All 30 field types in the schema; formulas, conditional visibility, validation, dependent dropdowns, repeating tables, layout sections and tabs, role-editable fields. Drag-and-drop builder with undo/redo and live preview done. **Missing:** tabs/multi-section layout editing in the builder, file/photo/signature/QR upload handling |
+| 8 | Formula engine | Done | Safe AST engine, 50+ functions, Decimal math, dates, cross-record LOOKUP/REFERENCE with permissions, dependency graph, cycle detection, limits, effective-dated versions, calculation trace, bilingual docs. Formula editor with highlighting, live validation and function palette done. **Missing:** point-and-click formula builder |
 | 9 | Data mapping | Partial | Master field catalogue, prefill/live mappings, missing-source and type-mismatch detection, mapping report per form. Duplicate destinations cannot occur because field keys are unique. **Missing:** visual mapping UI, conditional and transform mappings |
 | 10 | Document designer | Partial | Word (DOCX) templates, HTML→PDF with embedded Gujarati font, XLSX export, page sizes, snapshots. **Missing:** visual drag-and-drop designer, watermarks/QR/barcode elements, PDF template upload, OCR placement |
 | 12 | Service book | Partial | Chronological events with order no., authority, details, attachment ids, maker-checker approval, full version history. **Missing:** printable service book template pack, attachment upload |
@@ -23,22 +23,33 @@ named pieces are missing.
 | 20 | SaaS management | Partial | Plan catalogue (data, not code), trial subscription on sign-up, limits, product-owner endpoints separate from customer admin, tenant suspension. **Missing:** payment gateway (Razorpay), invoices with GST, renewals, usage analytics |
 | 21 | Security | Mostly done | See ARCHITECTURE.md §7. **Missing:** SQLCipher for local DB, Redis limiter, DPDP export/erasure workflow, restore drills |
 
-## Phase 2 — Product UI (next)
+## Phase 2 — Product UI
 
-1. **Next.js + TypeScript + Tailwind + shadcn/ui app** with Gujarati-first i18n,
-   light and dark themes, command palette, keyboard shortcuts.
-2. Employee master screens, service book timeline, sync status indicator, and a
-   conflict-resolution screen built on `GET /sync/conflicts` (the field comparison is
-   already provided).
-3. **Form builder** (dnd-kit) that saves a `FormDefinitionSchema`, with a live preview
-   using `/forms/analyze` and `/forms/{id}/compute`.
-4. **Formula editor:** field picker from `/mapping/catalog`, function palette from
-   `/formulas/functions`, inline errors from `/formulas/validate`, test values via
-   `/formulas/evaluate`.
-5. **Tauri desktop shell** (Windows) running the backend as a sidecar in
-   `mode=local` against SQLite (SQLCipher), with background `SyncClient` runs and
-   signed auto-updates.
-6. PWA shell for read-mostly offline use on mobile.
+Done (in `frontend/`, verified by `npm run e2e` against the real backend):
+
+1. Next.js + TypeScript + Tailwind app, Gujarati-first i18n with English toggle,
+   light and dark themes, command palette (Ctrl+K), keyboard undo/redo in the builder.
+2. Employee list, profile, create/edit (only changed fields are sent, so masked
+   values are never written back), service book timeline with maker-checker
+   approval, change history, sync status indicator and conflict-resolution screen.
+   Pay and pension fields edited on two devices always go to review
+   (`strict_fields` on the employee sync spec).
+3. Drag-and-drop form builder (dnd-kit) that saves a `FormDefinitionSchema`, checks
+   it with `/forms/analyze` before saving, and previews unsaved definitions with the
+   new `POST /forms/preview` (optionally filled from a chosen employee).
+4. Formula editor with syntax highlighting, inline errors from `/formulas/validate`,
+   function palette from `/formulas/functions`, field picker from `/mapping/catalog`,
+   and a playground on `/formulas/evaluate`.
+5. Documents (DOCX template upload with placeholder check, generation, issued list,
+   Excel export), audit log, members, signed-in devices, MFA setup.
+
+Still to do in this phase:
+
+* **Tauri desktop shell** (Windows) running the backend as a sidecar in
+  `mode=local` against SQLite (SQLCipher), with background `SyncClient` runs and
+  signed auto-updates. The static export is ready to be bundled.
+* PWA service worker and an IndexedDB store for read-mostly offline use on mobile.
+* Visual document designer; school, form-submission and service-book print screens.
 
 ## Phase 3 — Domain modules
 
