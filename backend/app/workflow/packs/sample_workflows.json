@@ -1,0 +1,64 @@
+{
+  "_note": "SAMPLE workflows, imported as DRAFT. Every role, condition and SLA below is a placeholder marked VERIFY: confirm against your office's delegation of powers before approving.",
+  "workflows": [
+    {
+      "key": "leave_application_sample",
+      "entity": "leave_application",
+      "name_en": "Leave application approval (sample)",
+      "name_gu": "રજા અરજી મંજૂરી (નમૂનો)",
+      "definition": {
+        "description_en": "VERIFY: clerk checks the balance; leave of more than 10 days also goes to the headmaster. The 10-day threshold and SLA days are placeholders.",
+        "description_gu": "ચકાસો: કારકુન બાકી રજા ચકાસે; 10 દિવસથી વધુ રજા આચાર્ય પાસે પણ જાય. 10 દિવસ અને સમયમર્યાદા નમૂનારૂપ છે.",
+        "steps": [
+          {
+            "key": "clerk_check",
+            "name_en": "Clerk check (VERIFY)",
+            "name_gu": "કારકુન ચકાસણી (ચકાસો)",
+            "role": "clerk",
+            "same_school": true,
+            "actions": ["approve", "reject", "return", "comment"],
+            "sla_days": 3
+          },
+          {
+            "key": "headmaster_approval",
+            "name_en": "Headmaster approval (VERIFY: days > 10)",
+            "name_gu": "આચાર્ય મંજૂરી (ચકાસો: 10 દિવસથી વધુ)",
+            "role": "headmaster",
+            "same_school": true,
+            "actions": ["approve", "reject", "return", "comment"],
+            "condition": "days > 10",
+            "sla_days": 5
+          }
+        ]
+      }
+    },
+    {
+      "key": "form_submission_sample",
+      "entity": "form_submission",
+      "name_en": "Form submission review (sample)",
+      "name_gu": "ફોર્મ રજૂઆત ચકાસણી (નમૂનો)",
+      "definition": {
+        "description_en": "VERIFY: a clerk checks the form and the headmaster approves it.",
+        "description_gu": "ચકાસો: કારકુન ફોર્મ ચકાસે અને આચાર્ય મંજૂર કરે.",
+        "steps": [
+          {
+            "key": "clerk_check",
+            "name_en": "Clerk check (VERIFY)",
+            "name_gu": "કારકુન ચકાસણી (ચકાસો)",
+            "role": "clerk",
+            "actions": ["approve", "return", "comment"],
+            "sla_days": 3
+          },
+          {
+            "key": "headmaster_approval",
+            "name_en": "Headmaster approval (VERIFY)",
+            "name_gu": "આચાર્ય મંજૂરી (ચકાસો)",
+            "role": "headmaster",
+            "actions": ["approve", "reject", "return", "comment"],
+            "sla_days": 7
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -34,3 +34,4 @@ from app.models.tenancy import (  # noqa: F401
     UserSession,
     Workspace,
 )
+from app.models.workflow import Notification, WorkflowDefinition, WorkflowInstance, WorkflowTask  # noqa: F401

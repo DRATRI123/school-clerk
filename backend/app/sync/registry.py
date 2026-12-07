@@ -20,10 +20,14 @@ from app.models import (
     LeaveAdjustment,
     LeaveApplication,
     LeavePolicy,
+    Notification,
     PensionCase,
     RulePack,
     School,
     ServiceEvent,
+    WorkflowDefinition,
+    WorkflowInstance,
+    WorkflowTask,
 )
 
 SYSTEM_FIELDS = {"id", "tenant_id", "workspace_id", "version", "created_at", "updated_at", "updated_by", "deleted_at"}
@@ -111,6 +115,24 @@ ENTITIES: dict[str, EntitySpec] = {
             locked_when=("status", frozenset({"approved", "rejected", "cancelled"})),
         ),
         EntitySpec("leave_adjustment", LeaveAdjustment, policy="strict"),
+        EntitySpec(
+            "workflow_definition",
+            WorkflowDefinition,
+            policy="strict",
+            guarded={f: "workflow.manage" for f in ("status", "approved_by", "approved_at", "approval_note")},
+            locked_when=("status", frozenset({"approved", "retired"})),
+        ),
+        # Instances, tasks and notifications change only through the workflow engine
+        # (app/workflow/engine.py), which writes with the internal "workflow.engine"
+        # permission. No role holds it, so a plain edit or a sync push cannot move a task.
+        EntitySpec(
+            "workflow_instance",
+            WorkflowInstance,
+            policy="strict",
+            locked_when=("status", frozenset({"approved", "rejected", "cancelled"})),
+        ),
+        EntitySpec("workflow_task", WorkflowTask, policy="strict"),
+        EntitySpec("notification", Notification),
     ]
 }
 
@@ -128,6 +150,10 @@ ENTITY_PERMISSIONS = {
     "leave_policy": ("leave.read", "leave.policy.manage"),
     "leave_application": ("leave.read", "leave.write"),
     "leave_adjustment": ("leave.read", "leave.write"),
+    "workflow_definition": ("workflow.read", "workflow.manage"),
+    "workflow_instance": ("workflow.read", "workflow.engine"),
+    "workflow_task": ("workflow.read", "workflow.engine"),
+    "notification": ("workflow.read", "workflow.engine"),
 }
 
 

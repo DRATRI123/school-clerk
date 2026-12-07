@@ -3,6 +3,7 @@ import {
   CalendarDays,
   FileSpreadsheet,
   FileText,
+  Inbox,
   Landmark,
   LayoutDashboard,
   type LucideIcon,
@@ -25,4 +26,5 @@ export const NAV: { href: string; label: Key; icon: LucideIcon; perm?: string }[
   { href: "/sync/", label: "sync", icon: ArrowLeftRight, perm: "sync.use" },
   { href: "/audit/", label: "audit", icon: ScrollText, perm: "audit.read" },
   { href: "/settings/", label: "settings", icon: Settings },
+  { href: "/workflow/", label: "workflow", icon: Inbox, perm: "workflow.read" },
 ];
