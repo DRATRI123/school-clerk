@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useState } from "react";
 
 import { errorText, useToast } from "@/components/providers";
+import { useWorkflowRecords, WorkflowStatus } from "@/components/workflow-status";
 import { Alert, Badge, Button, Card, CardHeader, cn, Dialog, Empty, Field, Input, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
 import { ApiError, api, download } from "@/lib/api";
 import { fmtDate } from "@/lib/employee-fields";
@@ -61,6 +62,7 @@ function Worksheet() {
     onError: onErr,
   });
   const verify = useMutation({ mutationFn: () => api(`/pension/cases/${id}/verify`, { method: "POST" }), onSuccess: set, onError: onErr });
+  const wf = useWorkflowRecords("pension_case");
   const reopen = useMutation({
     mutationFn: () => api(`/pension/cases/${id}/reopen`, { method: "POST", body: { reason: reopenReason } }),
     onSuccess: (d) => {
@@ -105,7 +107,8 @@ function Worksheet() {
           <>
             <Badge tone={locked ? "success" : "warning"}>{locked ? t("verified") : t("draft")}</Badge>
             {locked && c.verified_at && <span className="text-xs text-muted">{fmtDate(c.verified_at)}</span>}
-            {!locked && can("pension.verify") && (
+            <WorkflowStatus entity="pension_case" recordId={c.id} info={wf.records[c.id]} required={wf.required} pending={!locked} />
+            {!locked && can("pension.verify") && !wf.required && (
               <Button onClick={() => verify.mutate()} disabled={verify.isPending || dirty} data-testid="verify">
                 <CheckCircle2 size={16} /> {t("verify")}
               </Button>
@@ -120,6 +123,7 @@ function Worksheet() {
       />
       <div className="mb-6 flex flex-col gap-2">
         <Alert tone="warning">{lang === "gu" ? r.notice_gu : r.notice_en}</Alert>
+        {wf.required && !locked && <Alert tone="info">{t("wfiRequired")}</Alert>}
         {(def.disclaimer_en || def.disclaimer_gu) && <Alert tone="warning">{lang === "gu" ? def.disclaimer_gu || def.disclaimer_en : def.disclaimer_en}</Alert>}
         {r.analysis_errors?.length > 0 && (
           <Alert tone="danger">

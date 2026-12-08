@@ -6,19 +6,17 @@ record, and to call completion hooks:
 
 * ``on_start(ctx, record)``     the record was submitted (or resubmitted)
 * ``on_returned(ctx, record)``  the record was sent back to the submitter
-* ``on_decided(ctx, record, outcome)``  final ``"approved"`` or ``"rejected"``
+* ``on_decided(ctx, record, outcome, decision)``  final ``"approved"`` or ``"rejected"``;
+  ``decision`` carries the instance and the deciding comment
 
-Hooks run inside the same transaction as the decision and with the acting user's own
-permissions, so a hook that cannot write the record fails the whole action.
+Hooks run inside the same transaction (a savepoint) as the decision and before the
+instance is marked decided, so a hook that fails (e.g. too little leave balance) fails
+the whole action and the task stays open.
 
-Plugging in another module (e.g. leave): in that module, call
-
-    register(WorkflowTarget("leave_application", ..., on_decided=my_hook))
-
-which replaces the placeholder registered below. The existing leave and service-book
-approval endpoints are not changed by this module; until a hook is registered a
-workflow over those records only records the decision (instance + audit) and leaves
-the record itself untouched.
+Leave applications, service-book entries and pension cases are wired in
+``app/workflow/hooks.py``: their hooks call the same domain actions as the direct
+approve/reject/verify endpoints (``app/workflow/gate.py`` decides when those endpoints
+give way to the workflow).
 """
 
 from __future__ import annotations
@@ -35,6 +33,12 @@ from app.models import Employee, FormDefinition
 from app.sync.registry import SYSTEM_FIELDS
 
 Hook = Callable[..., None]
+
+
+@dataclass
+class Decision:
+    instance: object
+    comment: str | None = None
 
 
 @dataclass
@@ -131,21 +135,8 @@ register(
         link=lambda o: "/forms/",
         on_start=_form_status("submitted"),
         on_returned=_form_status("returned"),
-        on_decided=lambda ctx, obj, outcome: ctx.records.update("form_submission", obj.id, {"status": outcome}),
+        on_decided=lambda ctx, obj, outcome, *_: ctx.records.update("form_submission", obj.id, {"status": outcome}),
         extra_facts=_form_facts,
         static_fields=False,
     )
 )
-
-# ---------------------------------------- placeholders for other modules' hooks
-register(
-    WorkflowTarget(
-        "leave_application", "Leave application", "રજા અરજી", link=lambda o: f"/leave/employee/?id={o.employee_id}"
-    )
-)
-register(
-    WorkflowTarget(
-        "service_event", "Service book entry", "સેવાપોથી નોંધ", link=lambda o: f"/employees/view/?id={o.employee_id}"
-    )
-)
-register(WorkflowTarget("pension_case", "Pension case", "પેન્શન કેસ", link=lambda o: f"/pension/case/?id={o.id}"))

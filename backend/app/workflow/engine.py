@@ -24,7 +24,7 @@ from app.sync.service import Forbidden, RecordService, ServiceError, VersionConf
 
 from .definition import StepDef, WorkflowDef
 from .notify import Message, dispatch
-from .targets import WorkflowTarget, get_target, school_of
+from .targets import Decision, WorkflowTarget, get_target, school_of
 
 ENGINE_PERMISSION = "workflow.engine"
 DECISIONS = ("approve", "reject")
@@ -279,6 +279,24 @@ def check_can_act(ctx, task: WorkflowTask, inst: WorkflowInstance, step: StepDef
 
 
 def act(ctx, task_id: uuid.UUID, action: str, comment: str | None) -> WorkflowInstance:
+    """Take ``action`` on a task. Atomic: if anything fails (e.g. a completion hook finds
+    too little leave balance at the final approval) nothing is written, the task stays
+    open and the error goes back to the acting user."""
+    savepoint = ctx.db.begin_nested()
+    try:
+        inst = _act(ctx, task_id, action, comment)
+    except ServiceError as exc:
+        savepoint.rollback()
+        exc.details = {**exc.details, "task_id": str(task_id), "task_kept_open": True}
+        raise
+    except BaseException:
+        savepoint.rollback()
+        raise
+    savepoint.commit()
+    return inst
+
+
+def _act(ctx, task_id: uuid.UUID, action: str, comment: str | None) -> WorkflowInstance:
     esvc = engine_records(ctx)
     task = esvc.get("workflow_task", task_id)
     if task.status != "open":
@@ -323,9 +341,9 @@ def act(ctx, task_id: uuid.UUID, action: str, comment: str | None) -> WorkflowIn
         if idx is not None:
             _open_task(ctx, inst, defn, idx)
             return inst
-        return _decide(ctx, inst, target, "approved")
+        return _decide(ctx, inst, target, "approved", comment)
     if action == "reject":
-        return _decide(ctx, inst, target, "rejected")
+        return _decide(ctx, inst, target, "rejected", comment)
     # return: reopen the previous step that was approved, else back to the submitter
     prev = ctx.db.scalars(
         esvc.query("workflow_task")
@@ -355,16 +373,19 @@ def act(ctx, task_id: uuid.UUID, action: str, comment: str | None) -> WorkflowIn
     return inst
 
 
-def _decide(ctx, inst: WorkflowInstance, target: WorkflowTarget, outcome: str) -> WorkflowInstance:
+def _decide(
+    ctx, inst: WorkflowInstance, target: WorkflowTarget, outcome: str, comment: str | None = None
+) -> WorkflowInstance:
     esvc = engine_records(ctx)
     record = ctx.records.get(inst.entity, inst.record_id)
+    # the hook runs first: if it fails, the instance is not marked decided
+    if target.on_decided:
+        target.on_decided(ctx, record, outcome, Decision(inst, comment))
     esvc.update(
         "workflow_instance",
         inst.id,
         {"status": outcome, "current_step": None, "decided_by": str(ctx.user.id), "decided_at": utcnow().isoformat()},
     )
-    if target.on_decided:
-        target.on_decided(ctx, record, outcome)
     esvc.audit(
         f"workflow.{outcome}",
         inst.entity,

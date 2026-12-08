@@ -15,7 +15,8 @@ from app.core.permissions import BUILTIN_ROLES
 from app.models import CustomRole, Notification, WorkflowDefinition, WorkflowInstance, WorkflowTask
 from app.sync.registry import ENTITIES
 from app.sync.service import Forbidden, ServiceError
-from app.workflow import engine
+from app.workflow import engine, gate
+from app.workflow import hooks as _hooks  # noqa: F401  (registers leave/service-book/pension hooks)
 from app.workflow.definition import ACTIONS, WorkflowDef, check_conditions
 from app.workflow.targets import TARGETS
 
@@ -328,6 +329,19 @@ def cancel(instance_id: uuid.UUID, body: CommentIn, ctx: WorkspaceContext = Depe
     inst = engine.cancel(ctx, instance_id, body.comment)
     ctx.commit()
     return _instance_view(ctx, inst)
+
+
+@router.get("/records/{entity}")
+def record_status(
+    entity: str,
+    record_id: list[uuid.UUID] | None = Query(None),
+    ctx: WorkspaceContext = Depends(workspace_context),
+):
+    """For record pages: whether a workflow is required for this entity type, and the
+    latest instance (status, current step, open task) of each record."""
+    if entity not in TARGETS:
+        raise ServiceError(f"Records of type '{entity}' cannot go through a workflow", code="unknown_workflow_entity")
+    return gate.record_status(ctx, entity, record_id)
 
 
 # ---------------------------------------------------------------- inbox

@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { errorText, useToast } from "@/components/providers";
+import { useWorkflowRecords, WorkflowStatus } from "@/components/workflow-status";
 import { Alert, Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/employee-fields";
@@ -40,8 +41,10 @@ function LeaveAccount() {
   const [adj, setAdj] = useState({ leave_type: "el", kind: "opening", on_date: "", days: "", reason: "" });
   const [cancelling, setCancelling] = useState<LeaveApp | null>(null);
   const [note, setNote] = useState("");
+  const wf = useWorkflowRecords("leave_application");
 
   const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["workflow-records"] });
     qc.invalidateQueries({ queryKey: ["leave-employee", id] });
     qc.invalidateQueries({ queryKey: ["leave-apps"] });
     qc.invalidateQueries({ queryKey: ["service-book", id] });
@@ -133,10 +136,11 @@ function LeaveAccount() {
                     </td>
                     <td className="px-2 text-right tabular">{x.days}</td>
                     <td className="px-2">
-                      <Badge tone={STATUS_TONE[x.status]}>{t(x.status)}</Badge>
+                      <Badge tone={STATUS_TONE[x.status]}>{t(x.status)}</Badge>{" "}
+                      <WorkflowStatus entity="leave_application" recordId={x.id} info={wf.records[x.id]} required={wf.required} pending={x.status === "submitted"} />
                     </td>
                     <td className="whitespace-nowrap px-5 text-right">
-                      {x.status === "submitted" && can("leave.approve") && (
+                      {x.status === "submitted" && can("leave.approve") && !wf.required && (
                         <Button size="sm" onClick={() => approve.mutate(x.id)} disabled={approve.isPending} data-testid="approve-leave">
                           {t("approve")}
                         </Button>

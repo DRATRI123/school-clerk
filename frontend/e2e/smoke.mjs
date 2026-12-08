@@ -185,6 +185,33 @@ try {
     await shot(name);
   }
 
+  async function workflowLeaveStep() {
+    step("workflow: sample leave workflow decides leave through a task");
+    await page.goto(`${base}/workflow/`);
+    await page.getByRole("tab", { name: "વર્કફ્લો વ્યાખ્યાઓ" }).click();
+    await page.getByRole("button", { name: "નમૂના વર્કફ્લો આયાત કરો (ડ્રાફ્ટ)" }).click();
+    await page.getByRole("link", { name: "રજા અરજી મંજૂરી (નમૂનો)" }).click();
+    await page.getByRole("button", { name: "વર્કફ્લો મંજૂર કરો" }).click();
+    await page.getByRole("dialog").locator("textarea").fill("Checked delegation of powers — e2e");
+    await page.getByRole("dialog").getByRole("button", { name: "મંજૂર કરો" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await page.goto(employeeUrl.replace("/employees/view/", "/leave/employee/"));
+    await page.getByTestId("apply-leave").click();
+    await page.getByTestId("leave-from").fill("2025-06-02");
+    await page.getByTestId("leave-to").fill("2025-06-04");
+    await page.getByTestId("submit-leave").click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await page.getByTestId("workflow-task-link").first().click();
+    await page.getByTestId("wf-approve").click();
+    await page.getByTestId("wf-approve").waitFor({ state: "detached" });
+    await page.goto(employeeUrl.replace("/employees/view/", "/leave/employee/"));
+    await page.getByText("વર્કફ્લો મંજૂર").first().waitFor();
+    assert.equal(await page.getByTestId("workflow-task-link").count(), 0);
+    assert.equal(await page.getByTestId("approve-leave").count(), 0);
+    await shot("21-leave-workflow");
+  }
+  await workflowLeaveStep();
+
   step("english + dark mode");
   await page.goto(`${base}/dashboard/`);
   await page.getByRole("button", { name: "English" }).click();

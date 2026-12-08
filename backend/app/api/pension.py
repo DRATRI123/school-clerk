@@ -22,6 +22,7 @@ from app.pension.engine import NOTICE_EN, NOTICE_GU, analyze_pack, compute_case
 from app.pension.rules import PackDefinition
 from app.pension.service_summary import as_of, service_summary
 from app.sync.service import Forbidden, ServiceError
+from app.workflow import gate
 
 from .deps import WorkspaceContext, workspace_context
 from .formulas import _custom_types, make_resolver, master_context
@@ -365,6 +366,7 @@ def create_case(body: CaseIn, ctx: WorkspaceContext = Depends(workspace_context)
         },
     )
     case = _store(ctx, case)
+    gate.auto_start(ctx, "pension_case", case.id)
     ctx.commit()
     return _case_view(ctx, case)
 
@@ -434,8 +436,10 @@ def override(case_id: uuid.UUID, body: OverrideIn, ctx: WorkspaceContext = Depen
     return _case_view(ctx, case)
 
 
-@router.post("/cases/{case_id}/verify")
-def verify_case(case_id: uuid.UUID, ctx: WorkspaceContext = Depends(workspace_context)):
+def verify_case_action(ctx: WorkspaceContext, case_id):
+    """Verify a pension case: maker-checker, approved pack, no calculation errors and no
+    missing documents. Shared by the endpoint and the workflow hook; does not commit.
+    ``ctx`` must already have passed the workflow gate (it holds ``workflow.decide``)."""
     ctx.require("pension.verify")
     svc = ctx.records
     case = svc.get("pension_case", case_id)
@@ -464,6 +468,15 @@ def verify_case(case_id: uuid.UUID, ctx: WorkspaceContext = Depends(workspace_co
         },
     )
     svc.audit("pension_case.verify", "pension_case", case.id, {"rule_pack": result["rule_pack"]})
+    return case
+
+
+@router.post("/cases/{case_id}/verify")
+def verify_case(case_id: uuid.UUID, bypass_workflow: bool = False, ctx: WorkspaceContext = Depends(workspace_context)):
+    ctx.require("pension.verify")
+    ctx.records.get("pension_case", case_id)
+    dctx = gate.direct_decision(ctx, "pension_case", case_id, "verify", bypass_workflow)
+    case = verify_case_action(dctx, case_id)
     ctx.commit()
     return _case_view(ctx, case)
 

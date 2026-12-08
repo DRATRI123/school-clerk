@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { errorText, useToast } from "@/components/providers";
+import { useWorkflowRecords, WorkflowStatus } from "@/components/workflow-status";
 import { Alert, Badge, Button, Card, CardHeader, Dialog, Empty, Field, PageHeader, Select, Spinner, Tabs, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/employee-fields";
@@ -28,10 +29,12 @@ function Applications() {
   const [status, setStatus] = useState<string>("submitted");
   const [rejecting, setRejecting] = useState<LeaveApp | null>(null);
   const [note, setNote] = useState("");
+  const wf = useWorkflowRecords("leave_application");
   const apps = useQuery<LeaveApp[]>({ queryKey: ["leave-apps", status], queryFn: () => api("/leave/applications", { query: { status: status || undefined } }) });
   const done = () => {
     qc.invalidateQueries({ queryKey: ["leave-apps"] });
     qc.invalidateQueries({ queryKey: ["leave-employee"] });
+    qc.invalidateQueries({ queryKey: ["workflow-records"] });
   };
   const approve = useMutation({
     mutationFn: (id: string) => api(`/leave/applications/${id}/approve`, { method: "POST", body: {} }),
@@ -53,6 +56,7 @@ function Applications() {
         <option value="cancelled">{t("cancelled")}</option>
         <option value="">—</option>
       </Select>
+      {wf.required && <Alert tone="info">{t("wfiRequired")}</Alert>}
       <Card>
         {apps.isLoading ? (
           <Empty>
@@ -77,10 +81,11 @@ function Applications() {
                   </td>
                   <td className="px-2 text-right tabular">{a.days}</td>
                   <td className="px-2">
-                    <Badge tone={STATUS_TONE[a.status]}>{t(a.status)}</Badge>
+                    <Badge tone={STATUS_TONE[a.status]}>{t(a.status)}</Badge>{" "}
+                    <WorkflowStatus entity="leave_application" recordId={a.id} info={wf.records[a.id]} required={wf.required} pending={a.status === "submitted"} />
                   </td>
                   <td className="whitespace-nowrap px-5 text-right">
-                    {a.status === "submitted" && can("leave.approve") && (
+                    {a.status === "submitted" && can("leave.approve") && !wf.required && (
                       <>
                         <Button size="sm" onClick={() => approve.mutate(a.id)} disabled={approve.isPending} aria-label={t("approve")}>
                           <Check size={14} /> {t("approve")}

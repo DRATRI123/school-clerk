@@ -104,6 +104,13 @@ class PushChange:
     changed_fields: list[str] | None = None
 
 
+# Extra checks on writes, registered by other modules (e.g. the workflow gate, which
+# keeps approval fields from being set by a plain edit or a sync push while an approved
+# workflow applies). Each is called as ``check(service, spec, obj_or_None, values)``
+# with the cleaned values about to be written and may raise a ServiceError.
+WRITE_CHECKS: list = []
+
+
 def spec_for(entity: str) -> EntitySpec:
     spec = ENTITIES.get(entity)
     if spec is None:
@@ -148,6 +155,7 @@ class RecordService:
         if self.s.get(spec.model, rid) is not None:
             raise VersionConflict(f"{entity} {rid} already exists")
         self._check_limits(spec)
+        self._run_checks(spec, None, clean)
         self._check_unique(spec, clean, None)
         obj = spec.model(id=rid, **clean)
         obj.version = 1 if self.mode == "cloud" else 0
@@ -177,6 +185,7 @@ class RecordService:
         if not changed:
             return obj
         base = obj.version
+        self._run_checks(spec, obj, {k: clean[k] for k in changed})
         self._check_unique(spec, {k: clean[k] for k in changed}, obj)
         self._apply(obj, {k: clean[k] for k in changed})
         if not self._school_ok(obj):
@@ -227,6 +236,10 @@ class RecordService:
             return {k: from_json(spec, k, v) for k, v in fields.items()}
         except (ValueError, TypeError, ArithmeticError) as exc:
             raise ServiceError(f"Invalid value: {exc}", code="invalid_value") from exc
+
+    def _run_checks(self, spec: EntitySpec, obj, values: dict) -> None:
+        for check in WRITE_CHECKS:
+            check(self, spec, obj, values)
 
     @staticmethod
     def _changed(spec: EntitySpec, obj, clean: dict) -> list[str]:
@@ -460,6 +473,7 @@ class RecordService:
                 )
         elif differing:
             base = obj.version
+            self._run_checks(spec, obj, {k: clean[k] for k in differing})
             self._check_unique(spec, {k: clean[k] for k in differing}, obj)
             self._apply(obj, {k: clean[k] for k in differing})
             if not self._school_ok(obj):

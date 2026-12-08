@@ -17,6 +17,7 @@ from app.leave.ledger import Txn, balance, count_days, fmt, ledger
 from app.leave.policy import LeaveType, PolicyDefinition
 from app.models import Employee, LeaveAdjustment, LeaveApplication, LeavePolicy
 from app.sync.service import Forbidden, ServiceError
+from app.workflow import gate
 
 from .deps import WorkspaceContext, workspace_context
 
@@ -392,8 +393,9 @@ def apply(body: ApplicationIn, ctx: WorkspaceContext = Depends(workspace_context
         },
         record_id=draft.id,
     )
+    inst = gate.auto_start(ctx, "leave_application", a.id)
     ctx.commit()
-    return _view(ctx, "leave_application", a)
+    return _view(ctx, "leave_application", a) | ({"workflow_instance_id": str(inst.id)} if inst else {})
 
 
 class DecisionIn(BaseModel):
@@ -401,8 +403,10 @@ class DecisionIn(BaseModel):
     order_number: str | None = Field(None, max_length=100)
 
 
-@router.post("/applications/{app_id}/approve")
-def approve(app_id: uuid.UUID, body: DecisionIn, ctx: WorkspaceContext = Depends(workspace_context)):
+def approve_application(ctx: WorkspaceContext, app_id, note: str | None = None, order_number: str | None = None):
+    """Approve a submitted application: balance check, service-book posting, decision.
+    Shared by the direct endpoint and the workflow completion hook; does not commit.
+    ``ctx`` must already have passed the workflow gate (it holds ``workflow.decide``)."""
     ctx.require("leave.approve")
     svc = ctx.records
     a = svc.get("leave_application", app_id)
@@ -415,7 +419,7 @@ def approve(app_id: uuid.UUID, body: DecisionIn, ctx: WorkspaceContext = Depends
     _validate_application(ctx, emp, pol, a)
     t = pol.type(a.leave_type)
     now = utcnow().isoformat()
-    order = body.order_number or a.order_number
+    order = order_number or a.order_number
     event_id = None
     if t.posts_to_service_book:
         details = {"leave_type": t.key, "leave_label_gu": t.label_gu, "days": str(a.days), "application_id": str(a.id)}
@@ -445,22 +449,17 @@ def approve(app_id: uuid.UUID, body: DecisionIn, ctx: WorkspaceContext = Depends
             "status": "approved",
             "decided_by": str(ctx.user.id),
             "decided_at": now,
-            "decision_note": body.note,
+            "decision_note": note,
             "order_number": order,
             "service_event_id": event_id,
         },
     )
     svc.audit("leave.approve", "leave_application", a.id, {"days": str(a.days), "type": a.leave_type})
-    ctx.commit()
-    return _view(ctx, "leave_application", a)
+    return a
 
 
-class ReasonIn(BaseModel):
-    note: str = Field(min_length=3, max_length=2000)
-
-
-@router.post("/applications/{app_id}/reject")
-def reject(app_id: uuid.UUID, body: ReasonIn, ctx: WorkspaceContext = Depends(workspace_context)):
+def reject_application(ctx: WorkspaceContext, app_id, note: str | None):
+    """Reject a submitted application (shared by the endpoint and the workflow hook)."""
     ctx.require("leave.approve")
     svc = ctx.records
     a = svc.get("leave_application", app_id)
@@ -473,10 +472,43 @@ def reject(app_id: uuid.UUID, body: ReasonIn, ctx: WorkspaceContext = Depends(wo
             "status": "rejected",
             "decided_by": str(ctx.user.id),
             "decided_at": utcnow().isoformat(),
-            "decision_note": body.note,
+            "decision_note": note,
         },
     )
-    svc.audit("leave.reject", "leave_application", a.id, {"note": body.note})
+    svc.audit("leave.reject", "leave_application", a.id, {"note": note})
+    return a
+
+
+@router.post("/applications/{app_id}/approve")
+def approve(
+    app_id: uuid.UUID,
+    body: DecisionIn,
+    bypass_workflow: bool = False,
+    ctx: WorkspaceContext = Depends(workspace_context),
+):
+    ctx.require("leave.approve")
+    ctx.records.get("leave_application", app_id)
+    dctx = gate.direct_decision(ctx, "leave_application", app_id, "approve", bypass_workflow)
+    a = approve_application(dctx, app_id, body.note, body.order_number)
+    ctx.commit()
+    return _view(ctx, "leave_application", a)
+
+
+class ReasonIn(BaseModel):
+    note: str = Field(min_length=3, max_length=2000)
+
+
+@router.post("/applications/{app_id}/reject")
+def reject(
+    app_id: uuid.UUID,
+    body: ReasonIn,
+    bypass_workflow: bool = False,
+    ctx: WorkspaceContext = Depends(workspace_context),
+):
+    ctx.require("leave.approve")
+    ctx.records.get("leave_application", app_id)
+    dctx = gate.direct_decision(ctx, "leave_application", app_id, "reject", bypass_workflow)
+    a = reject_application(dctx, app_id, body.note)
     ctx.commit()
     return _view(ctx, "leave_application", a)
 

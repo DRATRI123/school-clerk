@@ -466,6 +466,18 @@ const DICT = {
   lockedNotice: ["This bill is locked. Corrections are made through an arrear bill.", "આ બિલ લૉક છે. સુધારા તફાવત બિલ દ્વારા કરવા."],
   print: ["Print", "છાપો"],
   employeesCount: ["Employees", "કર્મચારી"],
+  // --- workflow hooks (leave, service book, pension)
+  wfiInWorkflow: ["In workflow", "વર્કફ્લોમાં"],
+  wfiReturned: ["Sent back to submitter", "રજૂકર્તાને પરત"],
+  wfiApproved: ["Workflow approved", "વર્કફ્લો મંજૂર"],
+  wfiRejected: ["Workflow rejected", "વર્કફ્લો નામંજૂર"],
+  wfiCancelled: ["Workflow withdrawn", "વર્કફ્લો પાછો ખેંચ્યો"],
+  wfiOpenTask: ["Open task", "કાર્ય ખોલો"],
+  wfiSend: ["Send to workflow", "વર્કફ્લોમાં મોકલો"],
+  wfiRequired: [
+    "An approved workflow applies: decisions are taken on the workflow task, not here.",
+    "મંજૂર વર્કફ્લો લાગુ છે: નિર્ણય અહીં નહીં, વર્કફ્લો કાર્ય પર લેવાય છે.",
+  ],
 } as const;
 
 export type Key = keyof typeof DICT;

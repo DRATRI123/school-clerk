@@ -8,9 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 
+from app.core.db import utcnow
 from app.models import Employee, RecordRevision, ServiceEvent
 from app.sync.registry import ENTITIES, reveal
 from app.sync.service import Forbidden
+from app.workflow import gate
 
 from .deps import WorkspaceContext, workspace_context
 
@@ -36,6 +38,12 @@ class CreateIn(BaseModel):
 class UpdateIn(BaseModel):
     fields: dict
     expected_version: int | None = None
+
+
+def _submitted(ctx: WorkspaceContext, entity: str, obj) -> None:
+    """A service-book entry saved as submitted starts the workflow when one is required."""
+    if entity == "service_event" and obj.status == "submitted":
+        gate.auto_start(ctx, entity, obj.id)
 
 
 def _entity(path: str) -> str:
@@ -91,6 +99,7 @@ def create_record(collection: str, body: CreateIn, ctx: WorkspaceContext = Depen
     entity = _entity(collection)
     svc = ctx.records
     obj = svc.create(entity, body.fields, record_id=body.id)
+    _submitted(ctx, entity, obj)
     ctx.commit()
     return svc.to_dict(entity, obj)
 
@@ -102,6 +111,7 @@ def update_record(
     entity = _entity(collection)
     svc = ctx.records
     obj = svc.update(entity, record_id, body.fields, expected_version=body.expected_version)
+    _submitted(ctx, entity, obj)
     ctx.commit()
     return svc.to_dict(entity, obj)
 
@@ -145,22 +155,31 @@ def record_history(collection: str, record_id: uuid.UUID, ctx: WorkspaceContext 
     ]
 
 
-@router.post("/service-events/{record_id}/approve")
-def approve_service_event(record_id: uuid.UUID, ctx: WorkspaceContext = Depends(workspace_context)):
+def approve_service_event_action(ctx: WorkspaceContext, record_id):
+    """Approve a service-book entry (shared by the endpoint and the workflow hook; no commit).
+    ``ctx`` must already have passed the workflow gate (it holds ``workflow.decide``)."""
     ctx.require("service.approve")
     svc = ctx.records
     ev = svc.get("service_event", record_id)
     if ev.entered_by == ctx.user.id and ctx.membership.role not in ("owner", "headmaster"):
         raise Forbidden("Entries must be approved by someone other than the person who entered them")
-    from app.core.db import utcnow
-
-    obj = svc.update(
+    return svc.update(
         "service_event",
         record_id,
         {"status": "approved", "approved_by": str(ctx.user.id), "approved_at": utcnow().isoformat()},
     )
+
+
+@router.post("/service-events/{record_id}/approve")
+def approve_service_event(
+    record_id: uuid.UUID, bypass_workflow: bool = False, ctx: WorkspaceContext = Depends(workspace_context)
+):
+    ctx.require("service.approve")
+    ctx.records.get("service_event", record_id)
+    dctx = gate.direct_decision(ctx, "service_event", record_id, "approve", bypass_workflow)
+    obj = approve_service_event_action(dctx, record_id)
     ctx.commit()
-    return svc.to_dict("service_event", obj)
+    return ctx.records.to_dict("service_event", obj)
 
 
 @router.get("/employees/{record_id}/service-book")

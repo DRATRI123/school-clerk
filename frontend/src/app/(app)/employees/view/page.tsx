@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 
 import { ServiceEventAttachments } from "@/components/files";
 import { errorText, useToast } from "@/components/providers";
+import { useWorkflowRecords, WorkflowStatus } from "@/components/workflow-status";
 import { Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, PageHeader, Select, Spinner, Tabs, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { EMPLOYEE_SECTIONS, SERVICE_EVENT_TYPES, fmtDate, fmtMoney } from "@/lib/employee-fields";
@@ -54,6 +55,7 @@ function ServiceBook({ emp }: { emp: any }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const book = useQuery({ queryKey: ["service-book", emp.id], queryFn: () => api(`/data/employees/${emp.id}/service-book`) });
+  const wf = useWorkflowRecords("service_event");
   const form = useForm<Record<string, string>>({ defaultValues: { event_type: "increment" } });
   const typeLabel = (v: string) => {
     const x = SERVICE_EVENT_TYPES.find((e) => e.value === v);
@@ -84,6 +86,7 @@ function ServiceBook({ emp }: { emp: any }) {
       setOpen(false);
       form.reset({ event_type: "increment" });
       qc.invalidateQueries({ queryKey: ["service-book", emp.id] });
+      qc.invalidateQueries({ queryKey: ["workflow-records", "service_event"] });
       toast(t("saved"));
     },
     onError: (e) => toast(errorText(e), "danger"),
@@ -127,7 +130,8 @@ function ServiceBook({ emp }: { emp: any }) {
                 ) : (
                   <Badge tone="warning">{ev.status}</Badge>
                 )}
-                {ev.status !== "approved" && can("service.approve") && (ev.entered_by !== session?.user_id || ["owner", "headmaster"].includes(workspace?.role ?? "")) && (
+                <WorkflowStatus entity="service_event" recordId={ev.id} info={wf.records[ev.id]} required={wf.required} pending={ev.status === "submitted" || ev.status === "draft"} />
+                {ev.status !== "approved" && !wf.required && can("service.approve") && (ev.entered_by !== session?.user_id || ["owner", "headmaster"].includes(workspace?.role ?? "")) && (
                   <Button size="sm" variant="ghost" onClick={() => approve.mutate(ev.id)}>
                     <CheckCircle2 size={14} /> {t("approve")}
                   </Button>
