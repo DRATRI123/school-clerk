@@ -8,6 +8,7 @@ import json
 import uuid
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
@@ -16,7 +17,7 @@ from app.core.db import utcnow
 from app.leave.ledger import Txn, balance, count_days, fmt, ledger
 from app.leave.policy import LeaveType, PolicyDefinition
 from app.models import Employee, LeaveAdjustment, LeaveApplication, LeavePolicy
-from app.sync.service import Forbidden, ServiceError
+from app.sync.service import WRITE_CHECKS, Forbidden, ServiceError
 from app.workflow import gate
 
 from .deps import WorkspaceContext, workspace_context
@@ -337,6 +338,42 @@ def _validate_application(ctx, emp: Employee, pol: PolicyDefinition, app: LeaveA
             code="insufficient_balance",
             details={"available": fmt(available), "leave_type": key},
         )
+
+
+def _check_new_application(svc, spec, obj, values: dict) -> None:
+    """Write check for leave applications created outside ``POST /leave/applications``
+    (a sync push from an offline browser or desktop): the same type, day-count, overlap
+    and balance checks apply, so an offline device cannot bypass them. The days must be
+    given (the device may not have the policy to count them)."""
+    if spec.name != "leave_application" or obj is not None:
+        return
+    ctx = SimpleNamespace(db=svc.s, records=svc)
+    emp = svc.get("employee", values.get("employee_id"))
+    _, pol = _require_policy(ctx)
+    key = values.get("leave_type")
+    try:
+        t = pol.type(key)
+    except KeyError:
+        raise ServiceError(f"Unknown leave type '{key}'", code="unknown_leave_type") from None
+    start, end, days = values.get("from_date"), values.get("to_date"), values.get("days")
+    if start is None or end is None or days is None:
+        raise ServiceError("from_date, to_date and days are required", code="invalid_days")
+    try:
+        counted = count_days(t, start, end)
+    except ValueError as exc:
+        raise ServiceError(str(exc), code="invalid_dates") from None
+    days = Decimal(days)
+    if days <= 0 or days > counted:
+        raise ServiceError(f"{days} days does not fit the {counted} days in the period", code="invalid_days")
+    if days % 1 and not (t.half_days and days * 2 % 1 == 0):
+        raise ServiceError(f"{t.label_en} cannot be taken in part days", code="invalid_days")
+    draft = LeaveApplication(
+        id=uuid.uuid4(), employee_id=emp.id, leave_type=t.key, from_date=start, to_date=end, days=days
+    )
+    _validate_application(ctx, emp, pol, draft)
+
+
+WRITE_CHECKS.append(_check_new_application)
 
 
 @router.get("/applications")

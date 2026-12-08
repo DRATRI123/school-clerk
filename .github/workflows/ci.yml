@@ -61,6 +61,9 @@ jobs:
       - name: Typecheck and lint
         working-directory: frontend
         run: npm run typecheck && npm run lint
+      - name: Offline store unit tests
+        working-directory: frontend
+        run: npm run test:unit
       - name: Static build
         working-directory: frontend
         run: npm run build

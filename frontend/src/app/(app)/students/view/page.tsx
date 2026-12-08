@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { NumberCell, OfflineBanner, SyncBadge } from "@/components/offline";
 import { errorText, useToast } from "@/components/providers";
 import {
   Alert,
@@ -25,6 +26,7 @@ import {
 import { api, download } from "@/lib/api";
 import { fmtDate } from "@/lib/employee-fields";
 import { pick, useI18n } from "@/lib/i18n";
+import { localRow, localRows, withFallback, withLocal } from "@/lib/offline";
 import {
   CERT_KINDS,
   type Certificate,
@@ -37,6 +39,27 @@ import { useSession } from "@/lib/session";
 
 type Enrolment = { id: string; academic_year: string; standard: string; division: string; result: string | null };
 type Profile = { student: Student; school: any; certificates: Certificate[]; enrolments?: Enrolment[] };
+
+/** Student profile from the server, or offline from the device (student, school and its
+ * certificates; a certificate created on this device shows a provisional number). */
+function loadProfile(id: string) {
+  return withFallback<Profile>(
+    async () => {
+      const p = await api<Profile>(`/school/students/${id}`);
+      const certificates = await withLocal("student_certificate", p.certificates as any[], { includeNew: (c) => c.student_id === id });
+      return { ...p, certificates: certificates as any[] };
+    },
+    async () => {
+      const student = await localRow<Student>("student", id);
+      if (!student) return null;
+      const certificates = (await localRows("student_certificate"))
+        .filter((c) => c.student_id === id)
+        .sort((a, b) => String(a.issue_date).localeCompare(String(b.issue_date)));
+      return { student, school: await localRow("school", student.school_id), certificates: certificates as any[] };
+    },
+    { localOnNotFound: true },
+  );
+}
 
 const fileName = (c: Certificate, ext: string) => `${c.certificate_number.replaceAll("/", "-")}.${ext}`;
 
@@ -237,7 +260,8 @@ function StudentProfile() {
   const [issueKind, setIssueKind] = useState<Certificate["kind"] | null>(null);
   const [preview, setPreview] = useState<Certificate | null>(null);
   const [dupOf, setDupOf] = useState<Certificate | null>(null);
-  const q = useQuery({ queryKey: ["student", id], queryFn: () => api<Profile>(`/school/students/${id}`), enabled: !!id });
+  const pq = useQuery({ queryKey: ["student", id], queryFn: () => loadProfile(id!), enabled: !!id });
+  const q = { ...pq, data: pq.data?.data };
   if (!id) return <Empty>{t("noData")}</Empty>;
   if (q.isLoading) return <Spinner />;
   if (q.isError) return <Alert tone="danger">{errorText(q.error)}</Alert>;
@@ -251,6 +275,7 @@ function StudentProfile() {
   const hasLc = certificates.some((c) => c.kind === "lc" && !c.is_duplicate);
   return (
     <>
+      <OfflineBanner at={pq.data?.offlineAt} />
       <PageHeader
         title={studentName(s, lang)}
         sub={`${t("grNo")} ${s.gr_number} · ${pick(school, "name", lang)}`}
@@ -284,7 +309,9 @@ function StudentProfile() {
               <tbody className="divide-y divide-border">
                 {certificates.map((c) => (
                   <tr key={c.id}>
-                    <td className="px-4 py-2.5 tabular">{c.certificate_number}</td>
+                    <td className="px-4 py-2.5 tabular">
+                      <NumberCell row={c} value={c.certificate_number} /> <SyncBadge row={c} />
+                    </td>
                     <td className="px-4 py-2.5">
                       {optLabel([...CERT_KINDS], c.kind, lang)}{" "}
                       {c.is_duplicate && <Badge tone="warning">{t("duplicate")} #{c.copy_number}</Badge>}

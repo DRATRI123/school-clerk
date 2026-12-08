@@ -463,7 +463,7 @@ class RecordService:
         )
 
     # ============================================================ SYNC =====
-    def push(self, changes: list[PushChange]) -> list[dict]:
+    def push(self, changes: list[PushChange], *, masked: bool = False) -> list[dict]:
         self.actor.require("sync.use")
         results = []
         for ch in changes:
@@ -473,7 +473,7 @@ class RecordService:
                 continue
             nested = self.s.begin_nested()
             try:
-                result = self._push_one(ch)
+                result = self._push_one(ch, masked=masked)
                 nested.commit()
             except ServiceError as exc:
                 nested.rollback()
@@ -484,7 +484,7 @@ class RecordService:
             results.append(result)
         return results
 
-    def _push_one(self, ch: PushChange) -> dict:
+    def _push_one(self, ch: PushChange, *, masked: bool = False) -> dict:
         spec = spec_for(ch.entity)
         self.actor.require(ENTITY_PERMISSIONS[ch.entity][1])
         if ch.op not in ("upsert", "delete"):
@@ -500,7 +500,11 @@ class RecordService:
                 return {"status": "applied", "version": 0, "record": None}
             created = self.create(ch.entity, client_fields, record_id=ch.record_id)
             self._mark_sync_source(created)
-            return {"status": "applied", "version": created.version, "record": self._sync_view(spec, created)}
+            return {
+                "status": "applied",
+                "version": created.version,
+                "record": self._sync_view(spec, created, masked=masked),
+            }
 
         if not self.can_see(obj):
             # hidden rows (another user's, another school's) are reported as unknown,
@@ -556,7 +560,7 @@ class RecordService:
                 "reason": conflict_reason,
                 "fields": conflict_fields,
                 "version": obj.version,
-                "record": self._sync_view(spec, obj),
+                "record": self._sync_view(spec, obj, masked=masked),
             }
 
         status = "applied" if ch.base_version == obj.version else "merged"
@@ -585,7 +589,7 @@ class RecordService:
                 base_version=base,
                 fields={k: clean[k] for k in differing},
             )
-        return {"status": status, "version": obj.version, "record": self._sync_view(spec, obj)}
+        return {"status": status, "version": obj.version, "record": self._sync_view(spec, obj, masked=masked)}
 
     def _mark_sync_source(self, obj) -> None:
         rev = self.s.scalars(
@@ -607,16 +611,22 @@ class RecordService:
             out |= set(fields or [])
         return out
 
-    def _sync_view(self, spec: EntitySpec, obj) -> dict:
-        data = serialize(spec, obj, include_sensitive=self.actor.can(spec.sensitive_read))
-        return data
+    def _sync_view(self, spec: EntitySpec, obj, *, masked: bool = False) -> dict:
+        if masked:
+            # browser caches: sensitive values only ever leave masked, whatever the permission
+            return reveal(spec, protect(spec, serialize(spec, obj)), include_sensitive=False)
+        return serialize(spec, obj, include_sensitive=self.actor.can(spec.sensitive_read))
 
-    def pull(self, since: int, limit: int) -> dict:
+    def pull(self, since: int, limit: int, *, entities: set[str] | None = None, masked: bool = False) -> dict:
         """Changes after ``since``. Rows the actor may not read are skipped, but the
         cursor still moves past them (it is the last change-log row *scanned*), so a
         page made only of hidden rows returns no changes and a client never stalls.
         A row that the device could read before but no longer can (a report made
-        private) is sent as ``op: "revoke"`` without data, so the device drops it."""
+        private) is sent as ``op: "revoke"`` without data, so the device drops it.
+
+        ``entities`` limits the page to those entity types (the cursor still moves past
+        the others, so a client that widens its set must pull again from 0). ``masked``
+        sends sensitive fields masked even to users allowed to read them (browser caches)."""
         self.actor.require("sync.use")
         rows = self.s.scalars(
             select(ChangeLog).where(ChangeLog.seq > since).order_by(ChangeLog.seq).limit(limit + 1)
@@ -630,6 +640,8 @@ class RecordService:
         for (entity, rid), r in sorted(latest.items(), key=lambda kv: kv[1].seq):
             spec = ENTITIES.get(entity)
             if spec is None or not self.actor.can(ENTITY_PERMISSIONS[entity][0]):
+                continue
+            if entities is not None and entity not in entities:
                 continue
             obj = self.s.get(spec.model, rid)
             if obj is None:
@@ -645,7 +657,7 @@ class RecordService:
                     "id": str(rid),
                     "version": obj.version,
                     "op": "delete" if obj.deleted_at is not None else "upsert",
-                    "data": self._sync_view(spec, obj),
+                    "data": self._sync_view(spec, obj, masked=masked),
                 }
             )
         cursor = rows[-1].seq if rows else since

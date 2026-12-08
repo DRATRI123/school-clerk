@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api";
 import { LangProvider } from "@/lib/i18n";
 import { SessionProvider } from "@/lib/session";
 
+import { ServiceWorkerManager } from "./offline";
 import { cn } from "./ui";
 
 // ---------------------------------------------------------------- theme ----
@@ -90,7 +91,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <ThemeProvider>
         <LangProvider>
           <SessionProvider>
-            <ToastProvider>{children}</ToastProvider>
+            <ToastProvider>
+              {children}
+              <ServiceWorkerManager />
+            </ToastProvider>
           </SessionProvider>
         </LangProvider>
       </ThemeProvider>

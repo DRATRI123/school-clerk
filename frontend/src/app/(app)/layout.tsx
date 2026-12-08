@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { OfflineSync } from "@/components/offline";
 import { useTheme } from "@/components/providers";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { NAV } from "@/components/shell/nav";
@@ -13,6 +14,7 @@ import { SyncPill } from "@/components/shell/sync-pill";
 import { Select, cn } from "@/components/ui";
 import { api, saveSession } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { clearOffline, unsentCount } from "@/lib/offline";
 import { useSession } from "@/lib/session";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -31,7 +33,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [ready, session, router]);
   if (!ready || !session || !workspace) return null;
 
+  // the device copy belongs to one user and workspace: warn about unsent changes, then wipe it
+  const leaveDeviceData = async () => {
+    const n = await unsentCount();
+    if (n > 0 && !confirm(`${n} ${t("unsentChangesConfirm")}`)) return false;
+    await clearOffline();
+    return true;
+  };
+
   const signOut = async () => {
+    if (!(await leaveDeviceData())) return;
     try {
       await api("/auth/logout", { method: "POST" });
     } catch {
@@ -76,8 +87,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="mb-1 px-1 text-xs text-muted">{t("workspace")}</div>
             <Select
               value={workspace.workspace_id}
-              onChange={(e) => {
-                switchWorkspace(e.target.value);
+              onChange={async (e) => {
+                const id = e.target.value;
+                if (!(await leaveDeviceData())) return;
+                switchWorkspace(id);
                 router.push("/dashboard/");
               }}
             >
@@ -126,6 +139,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <main className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-8">{children}</main>
       </div>
       <CommandPalette />
+      <OfflineSync />
     </div>
   );
 }

@@ -614,6 +614,39 @@ const DICT = {
   alreadyProcessed: ["Already done", "થઈ ગયેલ"],
   classHistory: ["Class history", "વર્ગ ઇતિહાસ"],
   borrowerName: ["Name", "નામ"],
+  // --- offline (PWA)
+  offlineSavedAt: ["Offline — showing data saved on this device at", "ઓફલાઇન — આ ઉપકરણ પર સાચવેલી માહિતી બતાવીએ છીએ, સાચવ્યાનો સમય"],
+  offlineNothingSaved: ["Offline — nothing has been saved on this device yet.", "ઓફલાઇન — આ ઉપકરણ પર હજુ કોઈ માહિતી સાચવાઈ નથી."],
+  pendingSync: ["Waiting to sync", "સિંક બાકી"],
+  pendingChanges: ["waiting", "બાકી"],
+  syncRejected: ["Not accepted", "સ્વીકાર્યું નથી"],
+  syncConflict: ["Conflict — review", "સંઘર્ષ — તપાસો"],
+  provisionalNumber: ["Provisional number", "કામચલાઉ નંબર"],
+  savedOffline: ["Saved on this device — it will be sent when you are online", "આ ઉપકરણ પર સાચવ્યું — ઓનલાઇન થતાં મોકલાશે"],
+  updateAvailable: ["A new version is available", "નવું સંસ્કરણ ઉપલબ્ધ છે"],
+  reload: ["Reload", "ફરી લોડ કરો"],
+  offlineSensitiveHint: [
+    "Offline: Aadhaar, PAN and bank details can be entered only when online.",
+    "ઓફલાઇન: આધાર, PAN અને બેંક વિગતો ફક્ત ઓનલાઇન હોય ત્યારે જ ભરી શકાય.",
+  ],
+  offlineNotAvailable: ["Not available offline", "ઓફલાઇન ઉપલબ્ધ નથી"],
+  offlineDaysRequired: [
+    "Offline: enter the number of days. The server checks the balance when it receives the application.",
+    "ઓફલાઇન: દિવસોની સંખ્યા લખો. અરજી મળતાં સર્વર બાકી રજા ચકાસશે.",
+  ],
+  offlineBalancesNote: [
+    "Balances are from the last time this account was opened online; applications made since then are not counted.",
+    "બાકી રજા છેલ્લે ઓનલાઇન ખોલ્યું ત્યારની છે; ત્યાર પછીની અરજીઓ ગણાઈ નથી.",
+  ],
+  deviceChanges: ["Changes on this device", "આ ઉપકરણ પરના ફેરફારો"],
+  noLocalChanges: ["Every change on this device has been confirmed by the server.", "આ ઉપકરણ પરના બધા ફેરફાર સર્વરે સ્વીકાર્યા છે."],
+  discardChange: ["Discard", "કાઢી નાખો"],
+  syncNow: ["Sync now", "હમણાં સિંક કરો"],
+  lastSaved: ["Saved on this device", "આ ઉપકરણ પર સાચવ્યું"],
+  unsentChangesConfirm: [
+    "changes on this device have not reached the server yet and will be deleted. Continue?",
+    "ફેરફાર હજુ સર્વર સુધી પહોંચ્યા નથી અને કાઢી નાખવામાં આવશે. આગળ વધવું છે?",
+  ],
 } as const;
 
 export type Key = keyof typeof DICT;
