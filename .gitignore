@@ -12,3 +12,4 @@ backend/data/
 deploy/certs/
 node_modules/
 .next/
+/data/

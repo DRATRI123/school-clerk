@@ -2,6 +2,7 @@
 // formula, live preview, save) → sync/audit/settings, in Gujarati.
 // Needs the backend on API_URL (default :8000) and `npm run build` done.
 //   SHOTS=/some/dir  saves a screenshot of every step.
+//   BASE_URL=http://127.0.0.1:8765  runs against the one-click launcher instead.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
@@ -11,9 +12,11 @@ import { startServer } from "./serve.mjs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
 const port = Number(process.env.PORT ?? 3000);
-const base = `http://127.0.0.1:${port}`;
+// BASE_URL=http://127.0.0.1:8765 tests an app already serving the web app itself (one-click launcher)
+const external = process.env.BASE_URL?.replace(/\/$/, "");
+const base = external ?? `http://127.0.0.1:${port}`;
 const shots = process.env.SHOTS;
-const server = await startServer();
+const server = external ? null : await startServer();
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 const page = await browser.newPage({ viewport: { width: 1440, height: 950 } });
 const errors = [];
@@ -226,5 +229,5 @@ try {
   process.exitCode = 1;
 } finally {
   await browser.close();
-  server.close();
+  server?.close();
 }

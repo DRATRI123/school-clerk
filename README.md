@@ -12,6 +12,37 @@ on the desktop and syncs to the cloud.
 > for the part-by-part status and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for
 > the design.
 
+## Start with one click (one computer)
+
+**Windows:** double-click **`START-SchoolClerk.bat`**.
+**Linux / macOS:** run `./start.sh`.
+
+The browser opens at <http://127.0.0.1:8765/>. Register the school's account on that
+page the first time. Keep the black window open while you work; close it to stop.
+
+* **First run** installs what is needed and takes a few minutes. It needs an
+  internet connection and Python 3.12+. Node.js LTS is needed only to build the
+  web app once. On Windows, if either is missing the launcher offers to install it
+  with `winget`, or opens the download page.
+* **Later runs** start in a few seconds.
+* **Your data is in the `data` folder** next to the launcher:
+  * the database
+  * uploaded files
+  * the last 10 automatic backups (one per start)
+  * `settings.env` with the secret keys
+* **Back up the whole `data` folder.** Without `settings.env`, Aadhaar, PAN and
+  bank numbers cannot be read.
+* The folder can be moved or copied to another computer.
+* Options (add after the file name in a terminal):
+  * `--port 9000`
+  * `--no-browser`
+  * `--rebuild`: build the web app again after an update
+  * `--no-pdf`: skip the PDF-engine download, about 150 MB
+  * `--lan`: let other computers on the office network open it. Only on a
+    trusted network.
+
+For a multi-school cloud installation use the production setup below instead.
+
 ## What works today
 
 * **Safe formula engine.** Spreadsheet-like formulas with no `eval`, exact
@@ -169,6 +200,7 @@ backend/app/school_admin  dates in words, certificate layouts
 backend/app/reports     declarative query model, compiler, outputs
 backend/app/files       upload validation (type sniffing, names), retention sample
 backend/app/workflow    definitions, engine, completion hooks, notifier
+tools/launcher.py       one-click launcher (used by START-SchoolClerk.bat and start.sh)
 backend/app/sync        RecordService (single write path), sync registry, offline client
 backend/app/documents   DOCX / XLSX / PDF renderers, Gujarati fonts (SIL OFL)
 backend/app/api         FastAPI routers

@@ -51,6 +51,9 @@ class Settings(BaseSettings):
     refresh_token_days: int = 30
 
     cors_origins: list[str] = ["http://localhost:3000", "tauri://localhost"]
+    # Folder of the built web app (frontend/out). When set, the API server also serves the
+    # web app on "/", so a single process runs everything (used by the one-click launchers).
+    frontend_dir: str | None = None
     login_rate_limit_per_minute: int = 10
     trial_days: int = 30
 
