@@ -11,7 +11,7 @@ named pieces are missing.
 | 2 | Architecture | Partial | Backend, migrations, Docker, Nginx, CI, backups done. Next.js web app done. **Missing:** PWA service worker, Tauri shell |
 | 3 | Multi-tenant SaaS | Done (backend) | Tenants, workspaces, 4 account types, query-level isolation, RBAC, school scoping, plans and limits, audit. **Missing:** per-tenant export/restore tooling |
 | 4 | Offline and sync | Done (engine) | Push/pull, idempotency, tombstones, field-level conflicts, strict entities, resolution API, outbox client with backoff, sync status and history. Sync indicator and conflict-resolution screen done. **Missing:** browser (PWA) offline store |
-| 5 | Data model | Partial | Tenant, Workspace, School, User, Role/Permission, Employee, ServiceEvent, CustomField, Form, FormSubmission, FormulaDefinition, Template, GeneratedDocument, Audit, RulePack, PensionCase, LeavePolicy, LeaveApplication, LeaveAdjustment, SalaryPack, SalaryRun, SalaryLine. **Missing:** Student, Guardian, Department/Designation/Subject masters, AcademicYear, PayRevision, Nomination |
+| 5 | Data model | Partial | Tenant, Workspace, School, User, Role/Permission, Employee, ServiceEvent, CustomField, Form, FormSubmission, FormulaDefinition, Template, GeneratedDocument, Audit, RulePack, PensionCase, LeavePolicy, LeaveApplication, LeaveAdjustment, SalaryPack, SalaryRun, SalaryLine, TaxPack, TaxDeclaration. **Missing:** Student, Guardian, Department/Designation/Subject masters, AcademicYear, PayRevision, Nomination |
 | 6 | Employee master | Partial | Personal, employment and financial fields, encrypted Aadhaar/PAN/bank, custom fields. **Missing:** structured qualifications, training, exams, awards (use custom fields until then) |
 | 7 | Form builder | Partial | All 30 field types in the schema; formulas, conditional visibility, validation, dependent dropdowns, repeating tables, layout sections and tabs, role-editable fields. Drag-and-drop builder with undo/redo and live preview done. **Missing:** tabs/multi-section layout editing in the builder, file/photo/signature/QR upload handling |
 | 8 | Formula engine | Done | Safe AST engine, 50+ functions, Decimal math, dates, cross-record LOOKUP/REFERENCE with permissions, dependency graph, cycle detection, limits, effective-dated versions, calculation trace, bilingual docs. Formula editor with highlighting, live validation and function palette done. **Missing:** point-and-click formula builder |
@@ -78,11 +78,24 @@ Still to do in this phase:
   salary register, pay-bill summary, pay slip, annual statement (April–March), XLSX
   register with Gujarati headings and Indian grouping, and the 1 July increment helper
   (next cell, entered in the service book as a submitted increment). API under
-  `/api/v1/salary`, UI under Salary and on the employee profile. **Still to do:** a
-  verified Gujarat pack (the bundled one is a sample marked VERIFY, with a generated pay
-  matrix), income-tax computation (TDS is entered by hand), HRA minimums/ceilings,
-  per-employee GIS class, bank advice / ECS file, treasury bill formats, pay fixation
-  on promotion, and posting approved increments back to the employee's basic pay.
+  `/api/v1/salary`, UI under Salary and on the employee profile. Extensions: income-tax
+  (TDS) estimate from a versioned, approvable tax pack per financial year (old/new regime
+  slabs with age slabs, standard deduction, 87A rebate with marginal relief, surcharge
+  with marginal relief, cess, 80C/80D/80CCD(1B)/24(b) caps, HRA least-of-three rule — all
+  data; FY 2025-26 sample is a DRAFT marked VERIFY), per-employee annual declaration
+  (strict sync, verified by a second person and then frozen), projection from locked
+  runs plus months projected with the salary pack, Form-16 Part B style computation
+  sheet (screen + XLSX), suggested monthly TDS that a user may copy into a draft bill's
+  TDS head (audited, never automatic); optional per-head min/max applied after rounding;
+  pay fixation on promotion (notional increments + placement rule as pack data) entered
+  in the service book as a submitted entry; an explicit, audited "apply to employee
+  master" for approved increment/promotion/pay-fixation entries (needs
+  employee.financial.write, checks the pay before); generic bank advice (XLSX/CSV) for
+  locked runs with masked account numbers shown only with employee.sensitive.read.
+  **Still to do:** a verified Gujarat pack (the bundled one is a sample marked VERIFY,
+  with a generated pay matrix), a verified tax pack, month-wise HRA exemption, employer
+  NPS u/s 80CCD(2) and perquisites, Form 16 / 24Q returns, per-employee GIS class, real
+  bank/ECS file formats, treasury bill formats.
 * **Leave (Part 14) — done (first version).** Versioned leave policies with approval
   (frozen once approved) holding the leave types and their credit, cap, carry-forward,
   EOL-reduction, half-day, Sunday-exclusion and debit-from rules. Per-employee ledger

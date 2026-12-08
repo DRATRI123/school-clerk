@@ -117,3 +117,80 @@ export const headLabel = (h: HeadMeta, lang: string, short = false) =>
 export const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const MONTHS_GU = ["જાન્યુ", "ફેબ્રુ", "માર્ચ", "એપ્રિલ", "મે", "જૂન", "જુલાઈ", "ઓગસ્ટ", "સપ્ટે", "ઓક્ટો", "નવે", "ડિસે"];
 export const monthName = (m: number, lang: string) => (lang === "gu" ? MONTHS_GU : MONTHS_EN)[m - 1] ?? String(m);
+
+// ---------------------------------------------------------------- income tax (api/salary_tax.py)
+export type Regime = "old" | "new";
+
+export type TaxPack = {
+  id: string;
+  version: number;
+  key: string;
+  pack_version: number;
+  fy: number;
+  fy_label: string;
+  name_en: string;
+  name_gu: string | null;
+  status: "draft" | "approved" | "retired";
+  approval_note: string | null;
+  definition?: Record<string, unknown>;
+  errors?: { loc?: (string | number)[]; msg?: string }[];
+  notice_en?: string;
+  notice_gu?: string;
+};
+
+export type TaxDeclaration = {
+  id: string;
+  version: number;
+  employee_id: string;
+  fy: number;
+  fy_label: string;
+  regime: Regime;
+  metro: boolean;
+  rent_paid: string | null;
+  other_income: string | null;
+  other_income_note: string | null;
+  investments: Record<string, string>;
+  status: "draft" | "verified";
+  remarks: string | null;
+  employee_code?: string | null;
+  name_gu?: string | null;
+  name_en?: string | null;
+};
+
+export type TaxLine = {
+  key: string;
+  label_en: string;
+  label_gu: string;
+  section: string | null;
+  amount: string | null;
+  claimed?: string | null;
+  cap?: string | null;
+  rate?: string | null;
+};
+
+export type Projection = {
+  employee: { id: string; name_gu: string | null; name_en: string | null; employee_code: string | null; designation: string | null };
+  fy: number;
+  fy_label: string;
+  age: number | null;
+  tax_pack: { id: string; version: number; status: string; name_en: string; name_gu: string | null; tds_head: string };
+  declaration: TaxDeclaration | null;
+  regime: Regime;
+  months: { year: number; month: number; source: "drawn" | "arrear" | "projected"; gross: string | null; tds?: string | null; run_id?: string }[];
+  results: Record<Regime, { regime: Regime; lines: TaxLine[]; total_income: string; total_tax: string; hra: Record<string, string> }>;
+  annual_tax: string;
+  tds_deducted: string;
+  suggestion: { balance: string; months_left: number; monthly: string | null };
+  cheaper_regime: Regime;
+  draft_lines: { line_id: string; run_id: string; year: number; month: number; inputs: Record<string, string>; heads: Record<string, string> }[];
+  warnings: { code: string; month?: string; keys?: string[] }[];
+  notice_en: string;
+  notice_gu: string;
+};
+
+export type TaxDeduction = { key: string; section: string; label_en: string; label_gu?: string; cap?: string | number | null; declared?: boolean };
+
+export const currentFy = () => {
+  const now = new Date();
+  return now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+};

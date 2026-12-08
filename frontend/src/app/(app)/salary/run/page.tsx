@@ -199,6 +199,25 @@ function RunSheet() {
             <Button variant="secondary" onClick={() => download(`/salary/runs/${id}/export.xlsx?lang=${lang}`, undefined, `salary-${run.year}-${run.month}.xlsx`).catch(onErr)}>
               <Download size={16} /> {t("exportExcel")}
             </Button>
+            {run.status === "locked" && (
+              <>
+                <Button
+                  variant="secondary"
+                  title={t("bankAdviceHint")}
+                  onClick={() => download(`/salary/runs/${id}/bank-advice?format=xlsx&lang=${lang}`, undefined, `bank-advice-${run.year}-${run.month}.xlsx`).catch(onErr)}
+                  data-testid="bank-advice-xlsx"
+                >
+                  <Download size={16} /> {t("bankAdvice")} (Excel)
+                </Button>
+                <Button
+                  variant="ghost"
+                  title={t("bankAdviceHint")}
+                  onClick={() => download(`/salary/runs/${id}/bank-advice?format=csv&lang=${lang}`, undefined, `bank-advice-${run.year}-${run.month}.csv`).catch(onErr)}
+                >
+                  CSV
+                </Button>
+              </>
+            )}
             {editable && (
               <Button variant="ghost" onClick={() => confirm(t("delete") + "?") && del.mutate()} aria-label={t("delete")}>
                 <Trash2 size={16} />

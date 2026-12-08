@@ -7,11 +7,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { errorText, useToast } from "@/components/providers";
-import { Alert, Badge, Button, Card, Dialog, Empty, Field, Input, PageHeader, Select, Spinner, Tabs } from "@/components/ui";
+import { Alert, Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, PageHeader, Select, Spinner, Tabs } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/employee-fields";
 import { pick, useI18n } from "@/lib/i18n";
-import { money, monthName, RUN_TONE, type Run, type SalaryPack } from "@/lib/salary";
+import { currentFy, money, monthName, RUN_TONE, type Run, type SalaryPack, type TaxDeclaration, type TaxPack } from "@/lib/salary";
 import { useSession } from "@/lib/session";
 
 type School = { id: string; name_en: string; name_gu: string | null };
@@ -389,9 +389,117 @@ function Increments() {
   );
 }
 
+function TaxTab() {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const router = useRouter();
+  const { can } = useSession();
+  const [fy, setFy] = useState(currentFy());
+  const [emp, setEmp] = useState("");
+  const packs = useQuery<TaxPack[]>({ queryKey: ["tax-packs"], queryFn: () => api("/salary/tax/packs") });
+  const decls = useQuery<TaxDeclaration[]>({ queryKey: ["tax-declarations", fy], queryFn: () => api("/salary/tax/declarations", { query: { fy } }) });
+  const employees = useQuery<{ items: { id: string; name_en: string; name_gu: string | null; employee_code: string | null }[] }>({
+    queryKey: ["employees-pick-200"],
+    queryFn: () => api("/data/employees", { query: { limit: 200 } }),
+  });
+  const imp = useMutation<TaxPack>({
+    mutationFn: () => api("/salary/tax/packs/import-sample", { method: "POST" }),
+    onSuccess: (p) => router.push(`/salary/tax-pack/?id=${p.id}`),
+    onError: (e) => toast(errorText(e), "danger"),
+  });
+  const noPack = packs.data && !packs.data.some((p) => p.status === "approved" && p.fy === fy);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <Select value={fy} onChange={(e) => setFy(Number(e.target.value))} className="w-36" aria-label={t("financialYear")}>
+          {Array.from({ length: 6 }, (_, i) => currentFy() + 1 - i).map((y) => (
+            <option key={y} value={y}>
+              {y}-{String(y + 1).slice(2)}
+            </option>
+          ))}
+        </Select>
+        <Select value={emp} onChange={(e) => setEmp(e.target.value)} className="w-72" aria-label={t("employee")} data-testid="tax-employee">
+          <option value="">{t("employee")}…</option>
+          {employees.data?.items.map((e) => (
+            <option key={e.id} value={e.id}>
+              {pick(e, "name", lang)} {e.employee_code ? `(${e.employee_code})` : ""}
+            </option>
+          ))}
+        </Select>
+        <Button onClick={() => router.push(`/salary/tax/?id=${emp}&fy=${fy}`)} disabled={!emp} data-testid="open-tax">
+          {t("openProjection")}
+        </Button>
+      </div>
+      {noPack && <Alert tone="warning">{t("noTaxPack")}</Alert>}
+      <Card>
+        <CardHeader
+          title={t("taxPacks")}
+          actions={
+            can("salary.tax.manage") && (
+              <Button size="sm" variant="secondary" onClick={() => imp.mutate()} disabled={imp.isPending} data-testid="import-tax-sample">
+                <Upload size={14} /> {t("importTaxSample")}
+              </Button>
+            )
+          }
+        />
+        {!packs.data?.length ? (
+          <Empty>{packs.isLoading ? <Spinner /> : t("noData")}</Empty>
+        ) : (
+          <table className="w-full text-sm">
+            <tbody>
+              {packs.data.map((p) => (
+                <tr key={p.id} className="border-t border-border">
+                  <td className="px-5 py-2">
+                    <Link href={`/salary/tax-pack/?id=${p.id}`} className="font-medium hover:underline">
+                      {pick(p, "name", lang)}
+                    </Link>
+                    <div className="text-xs text-muted">
+                      {t("financialYearShort")} {p.fy_label} · {t("version")} {p.pack_version}
+                    </div>
+                  </td>
+                  <td className="px-5 text-right">
+                    <Badge tone={p.status === "approved" ? "success" : p.status === "draft" ? "warning" : "neutral"}>
+                      {p.status === "approved" ? t("approved") : p.status === "draft" ? t("draft") : p.status}
+                    </Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+      <Card>
+        <CardHeader title={t("taxDeclarations")} />
+        {!decls.data?.length ? (
+          <Empty>{decls.isLoading ? <Spinner /> : t("noData")}</Empty>
+        ) : (
+          <table className="w-full text-sm">
+            <tbody>
+              {decls.data.map((d) => (
+                <tr key={d.id} className="border-t border-border">
+                  <td className="px-5 py-2">
+                    <Link href={`/salary/tax/?id=${d.employee_id}&fy=${d.fy}`} className="font-medium hover:underline">
+                      {pick(d, "name", lang)}
+                    </Link>{" "}
+                    <span className="text-xs text-muted">{d.employee_code}</span>
+                  </td>
+                  <td className="px-2">{d.regime === "old" ? t("regimeOld") : t("regimeNew")}</td>
+                  <td className="px-5 text-right">
+                    <Badge tone={d.status === "verified" ? "success" : "warning"}>{d.status === "verified" ? t("verified") : t("draft")}</Badge>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Card>
+    </div>
+  );
+}
+
 export default function SalaryPage() {
   const { t } = useI18n();
-  const [tab, setTab] = useState<"runs" | "packs" | "increments">("runs");
+  const [tab, setTab] = useState<"runs" | "packs" | "increments" | "tax">("runs");
   return (
     <>
       <PageHeader title={t("salary")} />
@@ -402,8 +510,10 @@ export default function SalaryPage() {
           { id: "runs", label: t("salaryRuns") },
           { id: "packs", label: t("payRules") },
           { id: "increments", label: t("increments") },
+          { id: "tax", label: t("incomeTax") },
         ]}
       />
+      {tab === "tax" && <TaxTab />}
       {tab === "runs" && <Runs />}
       {tab === "packs" && <Packs />}
       {tab === "increments" && <Increments />}

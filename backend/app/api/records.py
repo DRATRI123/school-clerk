@@ -160,7 +160,15 @@ def approve_service_event(record_id: uuid.UUID, ctx: WorkspaceContext = Depends(
         {"status": "approved", "approved_by": str(ctx.user.id), "approved_at": utcnow().isoformat()},
     )
     ctx.commit()
-    return svc.to_dict("service_event", obj)
+    data = svc.to_dict("service_event", obj)
+    # Pay changes are never posted to the employee master here; offer the explicit, audited action.
+    if obj.event_type in ("increment", "promotion", "pay_fixation") and (obj.details or {}).get("pay_after"):
+        data["apply_to_master"] = {
+            "available": not (obj.details or {}).get("applied_to_master"),
+            "path": f"/salary/service-events/{obj.id}/apply-to-master",
+            "permission": "employee.financial.write",
+        }
+    return data
 
 
 @router.get("/employees/{record_id}/service-book")

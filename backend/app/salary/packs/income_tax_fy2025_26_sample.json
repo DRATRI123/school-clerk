@@ -1,0 +1,130 @@
+{
+ "key": "in_income_tax",
+ "fy": 2025,
+ "name_en": "Income tax on salary, FY 2025-26 — SAMPLE, verify before approval",
+ "name_gu": "પગાર પર આવકવેરો, નાણાકીય વર્ષ ૨૦૨૫-૨૬ — નમૂનો, મંજૂરી પહેલાં ચકાસો",
+ "definition": {
+  "description_en": "Starting point for estimating TDS on salary for FY 2025-26 (assessment year 2026-27). Every slab, limit, rate and cap below must be checked against the Income-tax Act and the Finance Act in force by the person who approves this pack. Values whose reference says VERIFY are placeholders.",
+  "description_gu": "નાણાકીય વર્ષ ૨૦૨૫-૨૬ (આકારણી વર્ષ ૨૦૨૬-૨૭) માટે પગાર પર TDS ના અંદાજ માટેનો પ્રારંભિક નમૂનો. મંજૂર કરનારે દરેક સ્લેબ, મર્યાદા, દર અને ટોચમર્યાદા આવકવેરા અધિનિયમ અને અમલી નાણાં અધિનિયમ સાથે ચકાસવી. VERIFY વાળી કિંમતો ફક્ત જગ્યા રાખવા માટે છે.",
+  "disclaimer_en": "Sample values. Not verified against the Finance Act in force.",
+  "disclaimer_gu": "નમૂનાની કિંમતો. અમલી નાણાં અધિનિયમ સાથે ચકાસાયેલ નથી.",
+  "references": [
+   {"code": "VERIFY: Income-tax Act, 1961, s. 115BAC", "title": "New tax regime slabs, standard deduction and rebate"},
+   {"code": "VERIFY: Finance Act, 2025", "title": "Rates for FY 2025-26, surcharge and cess"},
+   {"code": "VERIFY: Rule 2A, Income-tax Rules", "title": "HRA exemption u/s 10(13A)"}
+  ],
+  "default_regime": "new",
+  "regimes": {
+   "old": {
+    "label_en": "Old regime",
+    "label_gu": "જૂની કર પદ્ધતિ",
+    "reference": "VERIFY: old-regime slabs, ₹50,000 standard deduction, 87A rebate ₹12,500 up to ₹5 lakh, surcharge slabs",
+    "slabs": [
+     {"upto": 250000, "rate": 0},
+     {"upto": 500000, "rate": 5},
+     {"upto": 1000000, "rate": 20},
+     {"upto": null, "rate": 30}
+    ],
+    "age_slabs": [
+     {"min_age": 60, "slabs": [{"upto": 300000, "rate": 0}, {"upto": 500000, "rate": 5}, {"upto": 1000000, "rate": 20}, {"upto": null, "rate": 30}]},
+     {"min_age": 80, "slabs": [{"upto": 500000, "rate": 0}, {"upto": 1000000, "rate": 20}, {"upto": null, "rate": 30}]}
+    ],
+    "standard_deduction": 50000,
+    "professional_tax_deduction": true,
+    "hra_exemption": true,
+    "deductions": ["sec_80c", "sec_80d", "sec_80ccd_1b", "home_loan_interest"],
+    "rebate": {"income_limit": 500000, "max_rebate": 12500, "marginal_relief": false, "reference": "VERIFY: s. 87A"},
+    "surcharge": [
+     {"above": 5000000, "rate": 10},
+     {"above": 10000000, "rate": 15},
+     {"above": 20000000, "rate": 25},
+     {"above": 50000000, "rate": 37}
+    ],
+    "surcharge_marginal_relief": true
+   },
+   "new": {
+    "label_en": "New regime (s. 115BAC)",
+    "label_gu": "નવી કર પદ્ધતિ (કલમ ૧૧૫BAC)",
+    "reference": "VERIFY: new-regime slabs for FY 2025-26, ₹75,000 standard deduction, 87A rebate up to ₹60,000 for income up to ₹12 lakh with marginal relief, surcharge capped at 25%",
+    "slabs": [
+     {"upto": 400000, "rate": 0},
+     {"upto": 800000, "rate": 5},
+     {"upto": 1200000, "rate": 10},
+     {"upto": 1600000, "rate": 15},
+     {"upto": 2000000, "rate": 20},
+     {"upto": 2400000, "rate": 25},
+     {"upto": null, "rate": 30}
+    ],
+    "standard_deduction": 75000,
+    "professional_tax_deduction": false,
+    "hra_exemption": false,
+    "deductions": [],
+    "rebate": {"income_limit": 1200000, "max_rebate": 60000, "marginal_relief": true, "reference": "VERIFY: s. 87A proviso"},
+    "surcharge": [
+     {"above": 5000000, "rate": 10},
+     {"above": 10000000, "rate": 15},
+     {"above": 20000000, "rate": 25}
+    ],
+    "surcharge_marginal_relief": true
+   }
+  },
+  "deductions": [
+   {
+    "key": "sec_80c",
+    "section": "80C",
+    "label_en": "80C: PPF, LIC, ELSS, tuition fees, housing loan principal, GPF/CPF/NPS (employee)",
+    "label_gu": "80C: પી.પી.એફ., એલ.આઈ.સી., ઈ.એલ.એસ.એસ., ટ્યુશન ફી, ગૃહ લોન મુદ્દલ, જી.પી.એફ./સી.પી.એફ./એન.પી.એસ.",
+    "cap": 150000,
+    "declared": true,
+    "salary_heads": ["gpf", "cpf", "nps"],
+    "reference": "VERIFY: ss. 80C, 80CCD(1), 80CCE combined limit",
+    "note": "Employee NPS is under 80CCD(1) inside the combined 80CCE limit; GIS savings portion is not counted here — add it to the declaration if eligible."
+   },
+   {
+    "key": "sec_80d",
+    "section": "80D",
+    "label_en": "80D: medical insurance premium",
+    "label_gu": "80D: આરોગ્ય વીમા પ્રીમિયમ",
+    "cap": 25000,
+    "declared": true,
+    "reference": "VERIFY: s. 80D (higher limits for senior citizens and parents)"
+   },
+   {
+    "key": "sec_80ccd_1b",
+    "section": "80CCD(1B)",
+    "label_en": "80CCD(1B): additional NPS contribution",
+    "label_gu": "80CCD(1B): વધારાનો એન.પી.એસ. ફાળો",
+    "cap": 50000,
+    "declared": true,
+    "reference": "VERIFY: s. 80CCD(1B)"
+   },
+   {
+    "key": "home_loan_interest",
+    "section": "24(b)",
+    "label_en": "Interest on housing loan (self-occupied)",
+    "label_gu": "ગૃહ લોન વ્યાજ (સ્વ-વપરાશ)",
+    "cap": 200000,
+    "declared": true,
+    "stage": "income",
+    "reference": "VERIFY: s. 24(b)"
+   }
+  ],
+  "hra_exemption": {
+   "salary_heads": ["basic", "da"],
+   "hra_heads": ["hra"],
+   "rent_excess_percent": 10,
+   "metro_percent": 50,
+   "non_metro_percent": 40,
+   "reference": "VERIFY: s. 10(13A), Rule 2A (worked out here on annual totals, not month by month)"
+  },
+  "cess_percent": 4,
+  "taxable_heads": null,
+  "exempt_heads": [],
+  "professional_tax_heads": ["pt"],
+  "professional_tax_cap": 2500,
+  "tds_head": "income_tax",
+  "round_income_to": 10,
+  "round_tax_to": 10,
+  "tds_rounding": {"mode": "up", "to": 1}
+ }
+}
