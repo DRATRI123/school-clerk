@@ -59,12 +59,28 @@ For a multi-school cloud installation use the production setup below instead.
   (`employee.date_of_birth` etc.) with mapping checks.
 * **Multi-tenant SaaS core.** Individual, school, organisation and professional
   accounts. Tenant and workspace isolation is enforced in the ORM for every query,
-  including subqueries. 8 roles and 54 permissions, school-scoped staff, plan limits,
+  including subqueries. 8 roles and 56 permissions, school-scoped staff, plan limits,
   and product-owner administration kept separate from customer administration.
 * **Offline-first sync.** Client-generated UUIDs, an outbox, idempotent push,
   incremental pull, tombstones, field-level conflict detection, strict review for
   service and financial rules, and a conflict-resolution API. Nothing is marked
-  synced until the server confirms it.
+  synced until the server confirms it. File contents sync too (hash-checked).
+* **Works offline in the browser (PWA).** Installable app with a service worker and
+  an on-device store: employee lists, service books, leave accounts, students and
+  registers open without a network; new employees, leave applications and register
+  entries wait in an outbox ("waiting to sync", provisional numbers) until the server
+  confirms them. Sensitive numbers are kept on the device only masked, and the
+  device copy is wiped on sign-out.
+* **Subscriptions and GST invoices.** Plans, trial, manual or Razorpay payments
+  (activated only after server-side verification), gap-free GST invoices with
+  amount in words in English and Gujarati, credit notes, renewal reminders. An
+  expired subscription keeps data readable and exportable. Prices and GST values
+  are DRAFT placeholders (VERIFY). A school's own one-click installation never
+  turns read-only.
+* **Data portability and DPDP.** Owner-only signed export of a whole workspace
+  (records, files, checksums) and restore into a new workspace; data-principal
+  requests (access, correction, erasure) with due dates, an access package, and
+  erasure approved by a second person that keeps what records must legally retain.
 * **Security.** Argon2id, rotating refresh tokens, device sessions, optional TOTP
   MFA, lockout and rate limits, Aadhaar/PAN/bank numbers encrypted at rest and
   masked by permission, full revision history, and an audit log.
@@ -154,7 +170,7 @@ pip install -e ".[dev,pdf]"
 python -m playwright install chromium          # only needed for PDF output
 uvicorn app.asgi:app --reload                  # SQLite in ./data by default
 # API docs: http://localhost:8000/api/docs
-pytest -q                                      # 194 tests
+pytest -q                                      # 232 tests
 SCP_TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost/db pytest -q   # same suite on PostgreSQL
 ```
 
