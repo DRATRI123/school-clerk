@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
 
 import { errorText, useToast } from "@/components/providers";
@@ -152,6 +153,16 @@ export default function SettingsPage() {
     <>
       <PageHeader title={t("settings")} sub={workspace ? `${t("workspace")}: ${workspace.workspace_name} · ${t("role")}: ${workspace.role}` : undefined} />
       <div className="grid gap-6 lg:grid-cols-2">
+        {can("billing.manage") && (
+          <Card>
+            <CardHeader title={t("billing")} />
+            <div className="p-5">
+              <Link href="/settings/billing/" className="text-sm font-medium text-primary hover:underline">
+                {t("billOpen")} →
+              </Link>
+            </div>
+          </Card>
+        )}
         {can("member.manage") && <Members />}
         <Sessions />
         <Mfa />

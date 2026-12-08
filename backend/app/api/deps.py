@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.billing.service import enforce_subscription
 from app.core.config import Settings
 from app.core.db import utcnow
 from app.core.permissions import role_permissions
@@ -109,6 +110,11 @@ def workspace_context(
     perms = role_permissions(m.role, custom)
     # Switch the session from bypass to strict tenant/workspace scope.
     db.info.update(bypass_tenant=False, tenant_id=m.tenant_id, workspace_id=wid)
+    # Expired / suspended subscription: reads stay open, most writes answer 402 (app/billing).
+    if request.app.state.settings.billing_enforced:
+        enforce_subscription(
+            db, m.tenant_id, request.method, request.url.path, request.app.state.settings.deployment_mode
+        )
     sess = db.get(UserSession, auth.session_id)
     sess.last_used_at = utcnow()
     actor = Actor(

@@ -142,6 +142,8 @@ CHILD_ENV = {
     "SCP_DATABASE_URL": f"sqlite:///{DB_FILE.as_posix()}",
     "SCP_STORAGE_DIR": (DATA / "files").as_posix(),
     "SCP_FRONTEND_DIR": WEB_OUT.as_posix(),
+    # A school's own installation is not a hosted subscription: never turn read-only.
+    "SCP_BILLING_ENFORCED": "false",
     "PYTHONUTF8": "1",
 }
 

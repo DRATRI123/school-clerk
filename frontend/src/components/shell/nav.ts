@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   BookOpen,
+  CreditCard,
   CalendarCheck,
   CalendarDays,
   FileSpreadsheet,
@@ -41,4 +42,5 @@ export const NAV: { href: string; label: Key; icon: LucideIcon; perm?: string }[
   { href: "/sync/", label: "sync", icon: ArrowLeftRight, perm: "sync.use" },
   { href: "/audit/", label: "audit", icon: ScrollText, perm: "audit.read" },
   { href: "/settings/", label: "settings", icon: Settings },
+  { href: "/settings/billing/", label: "billing", icon: CreditCard, perm: "billing.manage" },
 ];
