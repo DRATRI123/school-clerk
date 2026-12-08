@@ -172,11 +172,14 @@ def approve_service_event_action(ctx: WorkspaceContext, record_id):
 
 @router.post("/service-events/{record_id}/approve")
 def approve_service_event(
-    record_id: uuid.UUID, bypass_workflow: bool = False, ctx: WorkspaceContext = Depends(workspace_context)
+    record_id: uuid.UUID,
+    bypass_workflow: bool = False,
+    bypass_reason: str | None = Query(None, max_length=1000),
+    ctx: WorkspaceContext = Depends(workspace_context),
 ):
     ctx.require("service.approve")
     ctx.records.get("service_event", record_id)
-    dctx = gate.direct_decision(ctx, "service_event", record_id, "approve", bypass_workflow)
+    dctx = gate.direct_decision(ctx, "service_event", record_id, "approve", bypass_workflow, bypass_reason)
     obj = approve_service_event_action(dctx, record_id)
     ctx.commit()
     data = ctx.records.to_dict("service_event", obj)

@@ -145,10 +145,17 @@ def test_owner_bypass_is_audited_and_others_cannot_bypass(team, leave_policy):
     r = team["hm"].post(f"{L}/applications/{app['id']}/approve", params={"bypass_workflow": True}, json={})
     assert r.status_code == 403 and r.json()["error"]["code"] == "bypass_owner_only"
     r = team["owner"].post(f"{L}/applications/{app['id']}/approve", params={"bypass_workflow": True}, json={})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "bypass_reason_required"
+    r = team["owner"].post(
+        f"{L}/applications/{app['id']}/approve",
+        params={"bypass_workflow": True, "bypass_reason": "Approver on long leave"},
+        json={},
+    )
     assert r.status_code == 200 and r.json()["status"] == "approved", r.text
     audit = team["owner"].get("/api/v1/audit", params={"entity": "leave_application", "record_id": app["id"]}).json()
     bypass = [a for a in audit if a["action"] == "workflow.bypass"]
     assert bypass and bypass[0]["details"]["action"] == "approve" and bypass[0]["details"]["instance_id"] == inst_id
+    assert bypass[0]["details"]["reason"] == "Approver on long leave"
     # the open workflow was withdrawn, so no stale task is left
     assert team["owner"].get(f"{W}/instances/{inst_id}").json()["status"] == "cancelled"
 

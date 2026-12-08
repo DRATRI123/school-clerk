@@ -10,6 +10,13 @@ One ``sync()`` run:
 3. Pull the server change feed from the stored cursor. Records with local
    unconfirmed changes are not overwritten.
 
+File content: ``stored_file`` rows sync like any record, the bytes travel separately.
+Before a batch holding new ``stored_file`` rows is pushed, the blobs the server lacks
+are uploaded (``PUT /files/blobs/{sha256}``, verified by hash on the server); a row is
+never pushed while its bytes are missing on the server. Blobs referenced by pulled
+rows are downloaded after the pull (``file_content="eager"``) or on first use with
+:meth:`SyncClient.fetch_file` (``"lazy"``), and checked against their SHA-256.
+
 Network failures leave everything queued and schedule a retry with
 exponential backoff; nothing is reported as synchronised unless confirmed.
 """
@@ -17,6 +24,7 @@ exponential backoff; nothing is reported as synchronised unless confirmed.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import uuid
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -25,7 +33,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.db import scoped_session, utcnow
-from app.models import OutboxEntry, SyncState
+from app.files.blobs import SHA256_RE
+from app.models import OutboxEntry, StoredFile, SyncState
 
 from .registry import ENTITIES, from_json, reveal
 
@@ -38,9 +47,20 @@ class TransportError(Exception):
     """Network unreachable, timeout, or server 5xx: safe to retry."""
 
 
+class RequestRefused(RuntimeError):
+    """The server answered 4xx: retrying the same request will not help."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
 class Transport(Protocol):
     def post(self, path: str, payload: dict) -> dict: ...
     def get(self, path: str, params: dict | None = None) -> dict: ...
+    # file content (only needed when the client is given a storage)
+    def get_bytes(self, path: str) -> bytes: ...
+    def put_bytes(self, path: str, data: bytes, headers: dict | None = None) -> dict: ...
 
 
 class HttpTransport:
@@ -53,22 +73,32 @@ class HttpTransport:
         self.client = client or httpx.Client(base_url=base_url, timeout=timeout)
         self.headers = {"Authorization": f"Bearer {token}", "X-Workspace-Id": workspace_id, "X-Device-Id": device_id}
 
-    def _do(self, method: str, path: str, **kw) -> dict:
+    def _send(self, method: str, path: str, extra_headers: dict | None = None, **kw):
         try:
-            r = self.client.request(method, path, headers=self.headers, **kw)
+            r = self.client.request(method, path, headers={**self.headers, **(extra_headers or {})}, **kw)
         except self._httpx.TransportError as exc:
             raise TransportError(str(exc)) from exc
         if r.status_code >= 500:
             raise TransportError(f"server error {r.status_code}")
         if r.status_code >= 400:
-            raise RuntimeError(f"sync request failed ({r.status_code}): {r.text[:300]}")
-        return r.json()
+            raise RequestRefused(r.status_code, f"sync request failed ({r.status_code}): {r.text[:300]}")
+        return r
+
+    def _do(self, method: str, path: str, **kw) -> dict:
+        return self._send(method, path, **kw).json()
 
     def post(self, path, payload):
         return self._do("POST", path, json=payload)
 
     def get(self, path, params=None):
         return self._do("GET", path, params=params)
+
+    def get_bytes(self, path):
+        return self._send("GET", path).content
+
+    def put_bytes(self, path, data, headers=None):
+        h = {"Content-Type": "application/octet-stream", **(headers or {})}
+        return self._send("PUT", path, extra_headers=h, content=data).json()
 
 
 @dataclass
@@ -81,6 +111,9 @@ class SyncReport:
     pulled: int = 0
     skipped_local_pending: int = 0
     resolved_conflicts: int = 0
+    files_uploaded: int = 0
+    files_downloaded: int = 0
+    files_unavailable: int = 0  # refused by the server (not visible to this user, or not there yet)
     error: str | None = None
     started_at: str = field(default_factory=lambda: utcnow().isoformat())
 
@@ -102,12 +135,31 @@ def apply_remote(session: Session, entity: str, data: dict) -> None:
     session.flush()
 
 
+class FileUnavailable(RuntimeError):
+    pass
+
+
 class SyncClient:
-    def __init__(self, factory: sessionmaker, tenant_id: uuid.UUID, workspace_id: uuid.UUID, transport: Transport):
+    def __init__(
+        self,
+        factory: sessionmaker,
+        tenant_id: uuid.UUID,
+        workspace_id: uuid.UUID,
+        transport: Transport,
+        storage=None,
+        file_content: str = "eager",
+    ):
+        """``storage``: the node's file storage (``app.core.storage``); without it only
+        metadata syncs. ``file_content``: "eager" downloads the bytes of pulled files
+        after every pull, "lazy" only when :meth:`fetch_file` asks for them."""
+        if file_content not in ("eager", "lazy"):
+            raise ValueError("file_content must be 'eager' or 'lazy'")
         self.factory = factory
         self.tenant_id = tenant_id
         self.workspace_id = workspace_id
         self.transport = transport
+        self.storage = storage
+        self.file_content = file_content
 
     def _session(self):
         return scoped_session(self.factory, tenant_id=self.tenant_id, workspace_id=self.workspace_id)
@@ -124,7 +176,13 @@ class SyncClient:
         with self._session() as s:
             st = self._state(s)
             entries = s.scalars(select(OutboxEntry)).all()
+            files_missing = (
+                sum(not self.storage.exists(f.storage_key) for f in self._live_files(s))
+                if self.storage is not None
+                else None
+            )
             return {
+                "files_missing": files_missing,
                 "pending": sum(e.status in ("pending", "sending") for e in entries),
                 "conflicts": sum(e.status == "conflict" for e in entries),
                 "rejected": sum(e.status == "rejected" for e in entries),
@@ -141,6 +199,8 @@ class SyncClient:
             self._check_conflicts(report)
             self._push(report)
             self._pull(report)
+            if self.storage is not None and self.file_content == "eager":
+                self._download_missing(report)
             report.ok = True
         except TransportError as exc:
             report.error = f"offline: {exc}"
@@ -184,6 +244,18 @@ class SyncClient:
                 ]
                 if not batch:
                     return
+                self._upload_blobs(s, batch, report)
+                # documents/versions pointing at a file that was not sent are held back too
+                blocked = {str(e.record_id) for e in batch if e.entity == "stored_file" and e.status == "rejected"}
+                for e in batch:
+                    refs = {str((e.fields or {}).get(k)) for k in ("current_file_id", "file_id")}
+                    if e.status == "pending" and blocked & refs:
+                        e.status = "rejected"
+                        e.last_error = "its file was not sent (file content missing or refused)"
+                        report.rejected += 1
+                batch = [e for e in batch if e.status == "pending"]
+                if not batch:
+                    continue
                 for e in batch:
                     e.status = "sending"  # later local edits start a new entry
                 payload = {
@@ -245,6 +317,83 @@ class SyncClient:
                         e.status = "rejected"
                         e.last_error = (res.get("error") or {}).get("message", "rejected")
 
+    # ------------------------------------------------------------ files ---
+    @staticmethod
+    def _live_files(s: Session) -> list[StoredFile]:
+        return list(s.scalars(select(StoredFile).where(StoredFile.deleted_at.is_(None))))
+
+    def _upload_blobs(self, s: Session, batch: list[OutboxEntry], report: SyncReport) -> None:
+        """Upload the bytes of new stored_file rows the server does not hold yet. An entry
+        whose bytes are missing on this node too is rejected (never pushed without them)."""
+        if self.storage is None:
+            return
+        rows = {}
+        for e in batch:
+            if e.entity != "stored_file" or e.op != "upsert":
+                continue
+            f = s.get(StoredFile, e.record_id)
+            if f is None or not SHA256_RE.match(f.sha256 or ""):
+                continue
+            if not self.storage.exists(f.storage_key):
+                e.status = "rejected"
+                e.last_error = "file content is missing on this computer"
+                report.rejected += 1
+                continue
+            rows[f.sha256] = f
+        if not rows:
+            return
+        missing = self.transport.post("/api/v1/files/blobs/missing", {"sha256": sorted(rows)})["missing"]
+        for sha in missing:
+            f = rows[sha]
+            data = self.storage.get(f.storage_key)
+            if hashlib.sha256(data).hexdigest() != sha:
+                raise RuntimeError(f"local file {sha[:12]}… does not match its checksum")
+            try:
+                self.transport.put_bytes(f"/api/v1/files/blobs/{sha}", data, {"X-File-Name": _ascii(f.original_name)})
+            except RequestRefused as exc:  # too large, type refused...: keep it local, visible
+                for e in batch:
+                    if e.entity == "stored_file" and e.record_id == f.id:
+                        e.status = "rejected"
+                        e.last_error = f"file upload refused: {exc}"
+                        report.rejected += 1
+                continue
+            report.files_uploaded += 1
+
+    def _fetch(self, f: StoredFile) -> bytes:
+        data = self.transport.get_bytes(f"/api/v1/files/blobs/{f.sha256}")
+        if hashlib.sha256(data).hexdigest() != f.sha256:
+            raise RuntimeError(f"downloaded file {f.sha256[:12]}… does not match its checksum")
+        self.storage.put(f.storage_key, data)
+        return data
+
+    def _download_missing(self, report: SyncReport) -> None:
+        with self._session() as s:
+            todo = [f for f in self._live_files(s) if not self.storage.exists(f.storage_key)]
+        for f in todo:
+            try:
+                self._fetch(f)
+            except RequestRefused:
+                report.files_unavailable += 1
+                continue
+            report.files_downloaded += 1
+
+    def fetch_file(self, file_id) -> bytes:
+        """The bytes of a stored file, downloaded now if this node does not hold them
+        (lazy mode, or a file that was unavailable during the last sync)."""
+        if self.storage is None:
+            raise RuntimeError("this sync client has no file storage")
+        with self._session() as s:
+            f = s.get(StoredFile, uuid.UUID(str(file_id)))
+            if f is None:
+                raise FileUnavailable("file not found on this computer")
+            s.expunge(f)
+        if self.storage.exists(f.storage_key):
+            return self.storage.get(f.storage_key)
+        try:
+            return self._fetch(f)
+        except RequestRefused as exc:
+            raise FileUnavailable(str(exc)) from exc
+
     @staticmethod
     def _set_version(s: Session, entity: str, record_id, version: int) -> None:
         obj = s.get(ENTITIES[entity].model, record_id)
@@ -272,6 +421,11 @@ class SyncClient:
                 st.pull_cursor = page["cursor"]
             if not page.get("has_more"):
                 return
+
+
+def _ascii(name: str | None) -> str:
+    """Header-safe file name (the server only uses it to tell CSV from plain text)."""
+    return "".join(c if 32 <= ord(c) < 127 else "_" for c in (name or "file"))[:150] or "file"
 
 
 def _aware(d: dt.datetime) -> dt.datetime:

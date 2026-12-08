@@ -1,11 +1,13 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, ShieldCheck, Upload } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { errorText, useToast } from "@/components/providers";
 import { Alert, Badge, Button, Card, CardHeader, Empty, Field, Input, PageHeader, Select } from "@/components/ui";
-import { api } from "@/lib/api";
+import { type Workspace, api, download, loadSession, saveSession, setWorkspaceId } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 
@@ -145,6 +147,74 @@ function Mfa() {
   );
 }
 
+type RestoreResult = { records: Record<string, number>; files: number; missing_files: number };
+
+/** Owner only: download the whole workspace as one ZIP, or restore an export into a new, empty workspace. */
+function DataPortability() {
+  const { t } = useI18n();
+  const toast = useToast();
+  const [name, setName] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [result, setResult] = useState<RestoreResult | null>(null);
+  const exp = useMutation({
+    mutationFn: () => download("/portability/export", undefined, `scp-export-${new Date().toISOString().slice(0, 10)}.zip`),
+    onError: (e) => toast(errorText(e), "danger"),
+  });
+  const restore = useMutation({
+    mutationFn: async () => {
+      const ws = await api<{ workspace_id: string }>("/portability/workspaces", { method: "POST", body: { name } });
+      const me = await api<{ workspaces: Workspace[] }>("/auth/me");
+      const s = loadSession();
+      if (s) saveSession({ ...s, workspaces: me.workspaces });
+      setWorkspaceId(ws.workspace_id); // the restore goes into the new workspace
+      const form = new FormData();
+      form.append("file", file!);
+      return api<RestoreResult>("/portability/restore", { method: "POST", form });
+    },
+    onSuccess: (r) => {
+      setResult(r);
+      toast(t("restored"));
+    },
+    onError: (e) => toast(errorText(e), "danger"),
+  });
+  return (
+    <Card>
+      <CardHeader title={t("dataPortability")} />
+      <div className="flex flex-col gap-4 p-5 text-sm">
+        <div className="flex flex-col gap-2">
+          <p className="text-muted">{t("exportHint")}</p>
+          <Button className="self-start" onClick={() => exp.mutate()} disabled={exp.isPending} data-testid="export-workspace">
+            <Download size={14} /> {t("exportWorkspace")}
+          </Button>
+        </div>
+        <form
+          className="flex flex-col gap-2 border-t border-border pt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            restore.mutate();
+          }}
+        >
+          <p className="text-muted">{t("restoreHint")}</p>
+          <Field label={t("newWorkspaceName")}>
+            <Input required minLength={2} value={name} onChange={(e) => setName(e.target.value)} />
+          </Field>
+          <Field label={t("exportFile")}>
+            <Input type="file" accept=".zip,application/zip" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </Field>
+          <Button type="submit" variant="secondary" className="self-start" disabled={!file || name.trim().length < 2 || restore.isPending}>
+            <Upload size={14} /> {t("restoreWorkspace")}
+          </Button>
+          {result && (
+            <Alert>
+              ✓ {t("restored")}: {Object.values(result.records).reduce((a, b) => a + b, 0)} records, {result.files} files
+            </Alert>
+          )}
+        </form>
+      </div>
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const { t } = useI18n();
   const { can, workspace } = useSession();
@@ -155,6 +225,18 @@ export default function SettingsPage() {
         {can("member.manage") && <Members />}
         <Sessions />
         <Mfa />
+        {workspace?.role === "owner" && can("data.export") && <DataPortability />}
+        {can("data.requests") && (
+          <Card>
+            <CardHeader title={t("dataRequests")} />
+            <div className="flex flex-col gap-3 p-5 text-sm">
+              <p className="text-muted">{t("dataRequestsHint")}</p>
+              <Link href="/data-requests/" className="inline-flex items-center gap-1 self-start text-primary hover:underline" data-testid="data-requests-link">
+                <ShieldCheck size={14} /> {t("dataRequests")}
+              </Link>
+            </div>
+          </Card>
+        )}
       </div>
     </>
   );

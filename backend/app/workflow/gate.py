@@ -4,8 +4,8 @@ When an *approved* workflow definition exists for an entity type (leave applicat
 service-book entry, pension case) in the workspace:
 
 * the direct approve/reject/verify endpoints refuse with 409 ``workflow_required``;
-  an owner may still decide directly with ``bypass_workflow=true`` (audited, and any
-  open workflow on the record is withdrawn);
+  an owner may still decide directly with ``bypass_workflow=true`` and a written
+  ``bypass_reason`` (audited, and any open workflow on the record is withdrawn);
 * creating/submitting such a record starts the workflow automatically;
 * the decision fields cannot be set by a plain edit or a sync push either: only the
   shared domain actions (called by the endpoints and the completion hooks) carry the
@@ -22,7 +22,7 @@ from dataclasses import replace
 from sqlalchemy import select
 
 from app.models import WorkflowDefinition, WorkflowInstance, WorkflowTask
-from app.sync.service import WRITE_CHECKS, Forbidden, VersionConflict
+from app.sync.service import WRITE_CHECKS, Forbidden, ServiceError, VersionConflict
 
 # Internal permission (no role holds it) granted only inside the domain decision actions.
 DECIDE_PERMISSION = "workflow.decide"
@@ -71,7 +71,7 @@ def active_instance(db, entity: str, record_id) -> WorkflowInstance | None:
     ).first()
 
 
-def direct_decision(ctx, entity: str, record_id, action: str, bypass: bool = False):
+def direct_decision(ctx, entity: str, record_id, action: str, bypass: bool = False, reason: str | None = None):
     """Gate for a direct approve/reject/verify endpoint. Returns the context to run the
     domain action with (holding ``workflow.decide``), or raises 409 workflow_required."""
     if not workflow_required(ctx.db, entity):
@@ -85,15 +85,20 @@ def direct_decision(ctx, entity: str, record_id, action: str, bypass: bool = Fal
         )
     if ctx.membership.role != "owner":
         raise Forbidden("Only the owner may decide without the workflow", code="bypass_owner_only")
+    reason = " ".join((reason or "").split())
+    if len(reason) < 5:
+        exc = ServiceError("Give a reason (at least 5 characters) for deciding without the workflow")
+        exc.code, exc.status = "bypass_reason_required", 422
+        raise exc
     from . import engine
 
     if inst is not None:
-        engine.cancel(ctx, inst.id, f"Decided directly by the owner ({action}) without the workflow")
+        engine.cancel(ctx, inst.id, f"Decided directly by the owner ({action}) without the workflow: {reason}")
     ctx.records.audit(
         "workflow.bypass",
         entity,
         record_id,
-        {"action": action, "instance_id": details["instance_id"]},
+        {"action": action, "instance_id": details["instance_id"], "reason": reason},
     )
     return with_permissions(ctx, DECIDE_PERMISSION)
 

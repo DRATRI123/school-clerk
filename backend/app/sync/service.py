@@ -288,6 +288,43 @@ class RecordService:
         self._after_write(spec, obj, "delete", ["deleted_at"], source="api", base_version=base, fields={})
         return obj
 
+    def import_records(self, spec: EntitySpec, rows: list[dict]) -> list:
+        """Restore of a workspace export (``app/dataport``): insert rows exactly as exported
+        (version, dates, statuses, approvals, register numbers) into an empty workspace.
+        The caller has verified the export and that the actor is the owner. Each row gets
+        a revision (source ``restore``) and a change-log entry, so devices pull it."""
+        self.actor.require("data.export")
+        objs = []
+        for r in rows:
+            obj = spec.model(id=r["id"], **r["fields"])
+            obj.version = r["version"]
+            obj.created_at = r["created_at"] or utcnow()
+            obj.updated_at = r["updated_at"] or obj.created_at
+            obj.updated_by = r["updated_by"]
+            obj.deleted_at = r["deleted_at"]
+            self.s.add(obj)
+            objs.append(obj)
+        self.s.flush()
+        for obj, r in zip(objs, rows, strict=True):
+            op = "delete" if obj.deleted_at is not None else "upsert"
+            self.s.add(
+                RecordRevision(
+                    entity=spec.name,
+                    record_id=obj.id,
+                    version=obj.version,
+                    op=op,
+                    data=protect(spec, serialize(spec, obj)),
+                    changed_fields=sorted(r["fields"]),
+                    actor_id=self.actor.user_id,
+                    device_id=self.actor.device_id,
+                    source="restore",
+                )
+            )
+            if self.mode == "cloud":
+                self.s.add(ChangeLog(entity=spec.name, record_id=obj.id, version=obj.version, op=op, device_id=None))
+        self.s.flush()
+        return objs
+
     # ---------------------------------------------------------- helpers ----
     @staticmethod
     def _check_unlocked(spec: EntitySpec, obj) -> None:

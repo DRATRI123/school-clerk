@@ -472,10 +472,15 @@ def verify_case_action(ctx: WorkspaceContext, case_id):
 
 
 @router.post("/cases/{case_id}/verify")
-def verify_case(case_id: uuid.UUID, bypass_workflow: bool = False, ctx: WorkspaceContext = Depends(workspace_context)):
+def verify_case(
+    case_id: uuid.UUID,
+    bypass_workflow: bool = False,
+    bypass_reason: str | None = Query(None, max_length=1000),
+    ctx: WorkspaceContext = Depends(workspace_context),
+):
     ctx.require("pension.verify")
     ctx.records.get("pension_case", case_id)
-    dctx = gate.direct_decision(ctx, "pension_case", case_id, "verify", bypass_workflow)
+    dctx = gate.direct_decision(ctx, "pension_case", case_id, "verify", bypass_workflow, bypass_reason)
     case = verify_case_action(dctx, case_id)
     ctx.commit()
     return _case_view(ctx, case)

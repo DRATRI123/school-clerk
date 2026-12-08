@@ -1,0 +1,135 @@
+{
+  "key": "in_dpdp_sample",
+  "version": "2026-12-draft-1",
+  "status": "draft",
+  "title_en": "DPDP data-principal requests: response times, personal fields and retention bases (SAMPLE, VERIFY)",
+  "title_gu": "DPDP ડેટા-પ્રિન્સિપલ વિનંતીઓ: જવાબનો સમય, વ્યક્તિગત ક્ષેત્રો અને જાળવણીના આધાર (નમૂનો, ચકાસો)",
+  "verify_note": "VERIFY every value with the school's legal adviser / Data Protection Officer against the Digital Personal Data Protection Act, 2023, the DPDP Rules as notified, and the Gujarat service, pension, accounts and school-record rules before use.",
+  "references": [
+    "Digital Personal Data Protection Act, 2023: s.11 (access), s.12 (correction and erasure), s.8(7) (erase unless retention is necessary for compliance with law), s.17 (exemptions) - VERIFY",
+    "DPDP Rules (as notified): time limit for responding to data-principal requests - VERIFY"
+  ],
+  "sla_days": {
+    "access": {"days": 30, "basis": "VERIFY: response period for access requests under the notified DPDP Rules / the school's published grievance policy"},
+    "correction": {"days": 30, "basis": "VERIFY: response period for correction requests"},
+    "erasure": {"days": 30, "basis": "VERIFY: response period for erasure requests"}
+  },
+  "subjects": {
+    "employee": {
+      "pseudonym_prefix": "ERASED",
+      "personal_fields": {
+        "name_en": "pseudonym",
+        "name_gu": "pseudonym",
+        "father_name": "clear",
+        "mother_name": "clear",
+        "date_of_birth": "clear",
+        "gender": "clear",
+        "address": "clear",
+        "mobile": "clear",
+        "email": "clear",
+        "emergency_contact": "clear",
+        "photo_file_id": "clear",
+        "aadhaar": "clear",
+        "pan": "clear",
+        "bank_name": "clear",
+        "bank_ifsc": "clear",
+        "bank_account_number": "clear",
+        "gpf_number": "clear",
+        "pran": "clear",
+        "custom": "clear"
+      },
+      "retention": [
+        {
+          "entity": "service_event",
+          "basis_en": "Service book: kept for the whole service and afterwards for pension, family pension and verification of service",
+          "basis_gu": "સેવાપોથી: સમગ્ર સેવા દરમિયાન અને પછી પેન્શન, કુટુંબ પેન્શન અને સેવાની ચકાસણી માટે જાળવવી",
+          "reference": "VERIFY: Gujarat Civil Services rules on service books; DPDP Act 2023 s.8(7), s.17",
+          "keeps_fields": ["name_en", "name_gu", "father_name", "date_of_birth", "gender", "gpf_number", "pran"]
+        },
+        {
+          "entity": "pension_case",
+          "basis_en": "Pension case papers: kept while pension or family pension is payable",
+          "basis_gu": "પેન્શન કેસના કાગળો: પેન્શન અથવા કુટુંબ પેન્શન ચૂકવવાપાત્ર હોય ત્યાં સુધી જાળવવા",
+          "reference": "VERIFY: Gujarat Civil Services (Pension) Rules, 2002; DPDP Act 2023 s.8(7)",
+          "keeps_fields": ["name_en", "name_gu", "father_name", "date_of_birth", "gender", "address", "pan", "bank_name", "bank_ifsc", "bank_account_number", "gpf_number", "pran"]
+        },
+        {
+          "entity": "salary_line",
+          "basis_en": "Pay bills and salary registers: accounts records kept for audit",
+          "basis_gu": "પગાર બિલ અને પગાર રજિસ્ટર: ઓડિટ માટે જાળવવાના હિસાબી રેકર્ડ",
+          "reference": "VERIFY: Gujarat Financial Rules / treasury rules on retention of accounts records; Income-tax Act record-keeping",
+          "keeps_fields": ["name_en", "name_gu", "pan", "bank_name", "bank_ifsc", "bank_account_number", "gpf_number", "pran"]
+        },
+        {
+          "entity": "tax_declaration",
+          "basis_en": "Income-tax (TDS) declarations: kept for the assessment period",
+          "basis_gu": "આવકવેરા (TDS) ઘોષણાઓ: આકારણી સમયગાળા સુધી જાળવવી",
+          "reference": "VERIFY: Income-tax Act, 1961 and rules on TDS records",
+          "keeps_fields": ["name_en", "name_gu", "pan"]
+        },
+        {
+          "entity": "leave_application",
+          "basis_en": "Leave account: part of the service record",
+          "basis_gu": "રજાનો હિસાબ: સેવા રેકર્ડનો ભાગ",
+          "reference": "VERIFY: Gujarat Civil Services (Leave) Rules, 2002",
+          "keeps_fields": ["name_en", "name_gu"]
+        },
+        {
+          "entity": "leave_adjustment",
+          "basis_en": "Leave account: part of the service record",
+          "basis_gu": "રજાનો હિસાબ: સેવા રેકર્ડનો ભાગ",
+          "reference": "VERIFY: Gujarat Civil Services (Leave) Rules, 2002",
+          "keeps_fields": ["name_en", "name_gu"]
+        }
+      ]
+    },
+    "student": {
+      "pseudonym_prefix": "ERASED",
+      "personal_fields": {
+        "name_en": "pseudonym",
+        "name_gu": "pseudonym",
+        "surname": "clear",
+        "father_name": "clear",
+        "mother_name": "clear",
+        "guardian_name": "clear",
+        "guardian_relation": "clear",
+        "guardian_occupation": "clear",
+        "date_of_birth": "clear",
+        "birth_place": "clear",
+        "gender": "clear",
+        "caste_category": "clear",
+        "caste": "clear",
+        "religion": "clear",
+        "mother_tongue": "clear",
+        "aadhaar": "clear",
+        "address": "clear",
+        "mobile": "clear",
+        "custom": "clear"
+      },
+      "retention": [
+        {
+          "entity": "student",
+          "always": true,
+          "basis_en": "General Register (GR): a permanent register of every pupil admitted",
+          "basis_gu": "જનરલ રજિસ્ટર (GR): દાખલ થયેલ દરેક વિદ્યાર્થીનું કાયમી રજિસ્ટર",
+          "reference": "VERIFY: Gujarat Secondary and Higher Secondary Education Regulations / Primary Education rules on the General Register",
+          "keeps_fields": ["name_en", "name_gu", "surname", "father_name", "mother_name", "date_of_birth", "birth_place", "gender", "caste_category", "caste", "religion", "mother_tongue"]
+        },
+        {
+          "entity": "student_certificate",
+          "basis_en": "Issued leaving, bonafide and character certificates: counterfoils kept permanently",
+          "basis_gu": "આપેલા શાળા છોડ્યા, બોનાફાઇડ અને ચારિત્ર્ય પ્રમાણપત્રો: પ્રતિ કાયમ જાળવવી",
+          "reference": "VERIFY: Education department instructions on LC registers",
+          "keeps_fields": ["name_en", "name_gu", "surname", "father_name", "mother_name", "date_of_birth", "birth_place", "caste_category", "caste", "religion"]
+        },
+        {
+          "entity": "student_enrolment",
+          "basis_en": "Class registers and results: kept for the prescribed period",
+          "basis_gu": "વર્ગ રજિસ્ટર અને પરિણામો: નિર્ધારિત સમયગાળા સુધી જાળવવા",
+          "reference": "VERIFY: Education department record-retention schedule",
+          "keeps_fields": ["name_en", "name_gu", "surname"]
+        }
+      ]
+    }
+  }
+}

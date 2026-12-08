@@ -53,7 +53,12 @@ def pull(
 def status(ctx: WorkspaceContext = Depends(workspace_context)):
     ctx.require("sync.use")
     latest = ctx.db.scalar(select(func.max(ChangeLog.seq))) or 0
-    open_conflicts = ctx.db.scalar(select(func.count()).select_from(SyncConflict).where(SyncConflict.status == "open"))
+    # count only the conflicts this user may see (entity read permission and row visibility),
+    # the same rule as the conflict list
+    svc = ctx.records
+    open_conflicts = sum(
+        svc.can_see_conflict(c) for c in ctx.db.scalars(select(SyncConflict).where(SyncConflict.status == "open"))
+    )
     return {"latest_cursor": latest, "open_conflicts": open_conflicts, "entities": sorted(ENTITIES)}
 
 
