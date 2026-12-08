@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 
+import { NumberCell, OfflineBanner, SyncBadge } from "@/components/offline";
 import { errorText, useToast } from "@/components/providers";
 import { ExportButton } from "@/components/registers/common";
 import { GrantRegister } from "@/components/registers/grants";
@@ -15,6 +16,7 @@ import { Alert, Button, Card, Dialog, Empty, Field, Input, PageHeader, Spinner, 
 import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/employee-fields";
 import { useI18n } from "@/lib/i18n";
+import { type LocalRow, enqueue, localRows, matches, saveOrQueue, withFallback, withLocal } from "@/lib/offline";
 import { useSession } from "@/lib/session";
 
 type Direction = "inward" | "outward";
@@ -34,6 +36,25 @@ type Entry = {
   remarks: string | null;
 };
 
+type Row = Entry & Partial<LocalRow>;
+
+/** Register rows from the server or, offline, from the device. Entries made on this
+ * device and not yet confirmed have no serial number: they show a provisional one. */
+function loadRegister(schoolId: string, direction: Direction, year: number, q: string) {
+  const mine = (r: Row) =>
+    r.school_id === schoolId && r.direction === direction && String(r.entry_date ?? "").startsWith(String(year)) && matches(r, q, ["party", "subject", "reference_number", "file_number"]);
+  return withFallback<Row[]>(
+    async () => {
+      const rows = await api<Entry[]>("/school/correspondence", { query: { school_id: schoolId, direction, year, q } });
+      return (await withLocal("correspondence", rows, { includeNew: (r) => mine(r as Row) })) as Row[];
+    },
+    async () =>
+      ((await localRows("correspondence")) as unknown as Row[])
+        .filter(mine)
+        .sort((a, b) => (a._provisional ? 1 : 0) - (b._provisional ? 1 : 0) || (a.serial_number ?? 0) - (b.serial_number ?? 0)),
+  );
+}
+
 const FIELDS = ["entry_date", "party", "subject", "reference_number", "reference_date", "file_number", "mode", "remarks"] as const;
 
 function EntryDialog({
@@ -46,7 +67,7 @@ function EntryDialog({
   open: boolean;
   direction: Direction;
   schoolId: string;
-  entry: Entry | null;
+  entry: Row | null;
   onClose: () => void;
 }) {
   const { t } = useI18n();
@@ -59,24 +80,30 @@ function EntryDialog({
   );
   const set = (k: string) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body: Record<string, unknown> = {};
       for (const f of FIELDS) body[f] = v[f] === "" ? null : v[f];
       if (entry) {
         delete body.entry_date;
-        return api(`/school/correspondence/${entry.id}`, {
-          method: "PATCH",
-          body: { ...body, expected_version: entry.version },
-        });
+        const change = { entity: "correspondence", recordId: entry.id, baseVersion: entry.version ?? 0, fields: body };
+        if (entry._local) return { queued: await enqueue(change), result: null }; // not on the server yet
+        return saveOrQueue(
+          () => api(`/school/correspondence/${entry.id}`, { method: "PATCH", body: { ...body, expected_version: entry.version } }),
+          change,
+        );
       }
-      return api("/school/correspondence", {
-        method: "POST",
-        body: { ...body, id: crypto.randomUUID(), school_id: schoolId, direction },
-      });
+      // the serial number is assigned by the server; offline the entry waits in the outbox
+      // with a device-generated id and shows a provisional number until it is pushed
+      const id = crypto.randomUUID();
+      const fields = { ...body, school_id: schoolId, direction, register_year: Number(String(body.entry_date).slice(0, 4)) || null };
+      return saveOrQueue(
+        () => api("/school/correspondence", { method: "POST", body: { ...body, id, school_id: schoolId, direction } }),
+        { entity: "correspondence", recordId: id, fields },
+      );
     },
-    onSuccess: (e: any) => {
+    onSuccess: (r: { result: any; queued: unknown }) => {
       qc.invalidateQueries({ queryKey: ["correspondence"] });
-      toast(`${t("saved")}: ${e.serial_number}/${e.register_year}`);
+      toast(r.queued ? t("savedOffline") : `${t("saved")}: ${r.result.serial_number}/${r.result.register_year}`);
       onClose();
     },
   });
@@ -134,14 +161,15 @@ function CorrespondenceRegister({ schoolId }: { schoolId: string }) {
   const [direction, setDirection] = useState<Direction>("inward");
   const [year, setYear] = useState(new Date().getFullYear());
   const [q, setQ] = useState("");
-  const [dialog, setDialog] = useState<{ entry: Entry | null } | null>(null);
+  const [dialog, setDialog] = useState<{ entry: Row | null } | null>(null);
   const list = useQuery({
     queryKey: ["correspondence", schoolId, direction, year, q],
-    queryFn: () => api<Entry[]>("/school/correspondence", { query: { school_id: schoolId, direction, year, q } }),
+    queryFn: () => loadRegister(schoolId, direction, year, q),
   });
-  const rows = list.data ?? [];
+  const rows = list.data?.data ?? [];
   return (
     <>
+      <OfflineBanner at={list.data?.offlineAt} />
       <Card>
         <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
           <Tabs
@@ -191,7 +219,9 @@ function CorrespondenceRegister({ schoolId }: { schoolId: string }) {
                   className={can("register.write") ? "cursor-pointer hover:bg-surface-2" : ""}
                   onClick={() => can("register.write") && setDialog({ entry: r })}
                 >
-                  <td className="px-3 py-2 tabular">{r.serial_number}</td>
+                  <td className="px-3 py-2 tabular">
+                    <NumberCell row={r} value={r.serial_number} /> <SyncBadge row={r} />
+                  </td>
                   <td className="px-3 py-2">{fmtDate(r.entry_date)}</td>
                   <td className="px-3 py-2">{r.party}</td>
                   <td className="px-3 py-2">{r.subject}</td>

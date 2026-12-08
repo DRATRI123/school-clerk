@@ -8,9 +8,9 @@ named pieces are missing.
 
 | Part | Area | Status | What exists / what is missing |
 |---|---|---|---|
-| 2 | Architecture | Partial | Backend, migrations, Docker, Nginx, CI, backups done. Next.js web app done. **Missing:** PWA service worker, Tauri shell |
+| 2 | Architecture | Partial | Backend, migrations, Docker, Nginx, CI, backups done. Next.js web app done. PWA (manifest, hand-written service worker, IndexedDB offline store) done. **Missing:** Tauri shell |
 | 3 | Multi-tenant SaaS | Done (backend) | Tenants, workspaces, 4 account types, query-level isolation, RBAC, school scoping, plans and limits, audit. Per-workspace export (owner only, audited: one ZIP with JSON lines per entity, sensitive fields still encrypted, file blobs, manifest with schema revision/fingerprint and SHA-256 of every member, HMAC signature) and restore into a new, empty workspace (refuses a non-empty target, tampered or unlisted members, another schema or encryption key; ids re-derived per workspace with references rewritten; versions, approvals and numbers kept), `/api/v1/portability`, Settings page. **Missing:** revision history and issued-document snapshots in the export, restore of very large exports in the background |
-| 4 | Offline and sync | Done (engine) | Push/pull, idempotency, tombstones, row-level visibility on pull (own notifications, private reports, school scope), server-assigned certificate and register numbers, field-level conflicts, strict entities, resolution API, outbox client with backoff, sync status and history. File content syncs too: a node uploads missing blobs (`PUT /files/blobs/{sha256}`, hash-verified, same size/type checks as uploads, idempotent) before pushing a `stored_file` row, never pushes a row (or its document) without its bytes, and downloads blobs of pulled rows eagerly or on first use (`SyncClient(file_content="eager"|"lazy")`); `/sync/status` counts only the conflicts the user may see. Sync indicator and conflict-resolution screen done. **Missing:** browser (PWA) offline store |
+| 4 | Offline and sync | Done (engine) | Push/pull, idempotency, tombstones, row-level visibility on pull (own notifications, private reports, school scope), server-assigned certificate and register numbers, field-level conflicts, strict entities, resolution API, outbox client with backoff, sync status and history. File content syncs too: a node uploads missing blobs (`PUT /files/blobs/{sha256}`, hash-verified, same size/type checks as uploads, idempotent) before pushing a `stored_file` row, never pushes a row (or its document) without its bytes, and downloads blobs of pulled rows eagerly or on first use (`SyncClient(file_content="eager"|"lazy")`); `/sync/status` counts only the conflicts the user may see. Sync indicator and conflict-resolution screen done. Browser (PWA) offline store over the same push/pull protocol: entity-filtered, masked pulls; offline writes in an outbox; offline leave applications pushed by sync get the same type/day/overlap/balance checks as the API. **Missing:** offline certificate issuance (needs the server snapshot) |
 | 5 | Data model | Partial | Tenant, Workspace, School, User, Role/Permission, Employee, ServiceEvent, CustomField, Form, FormSubmission, FormulaDefinition, Template, GeneratedDocument, Audit, RulePack, PensionCase, LeavePolicy, LeaveApplication, LeaveAdjustment, SalaryPack, SalaryRun, SalaryLine, TaxPack, TaxDeclaration. **Missing:** Student, Guardian, Department/Designation/Subject masters, AcademicYear, PayRevision, Nomination |
 | 6 | Employee master | Partial | Personal, employment and financial fields, encrypted Aadhaar/PAN/bank, custom fields. **Missing:** structured qualifications, training, exams, awards (use custom fields until then) |
 | 7 | Form builder | Partial | All 30 field types in the schema; formulas, conditional visibility, validation, dependent dropdowns, repeating tables, layout sections and tabs, role-editable fields. Drag-and-drop builder with undo/redo and live preview done. **Missing:** tabs/multi-section layout editing in the builder, file/photo/signature/QR upload handling |
@@ -42,13 +42,30 @@ Done (in `frontend/`, verified by `npm run e2e` against the real backend):
    and a playground on `/formulas/evaluate`.
 5. Documents (DOCX template upload with placeholder check, generation, issued list,
    Excel export), audit log, members, signed-in devices, MFA setup.
+6. Installable PWA that works offline: web app manifest (Gujarati/English name, PNG +
+   maskable icons drawn by `scripts/make-icons.mjs`), a hand-written `public/sw.js`
+   that precaches the whole static export under a per-build cache name
+   (`scripts/sw-precache.mjs`, run by `npm run build`), network-first `/api` that never
+   caches signed-in answers, and an "update available — reload" prompt; registered in
+   production builds only. IndexedDB device copy of the workspace (schools, employees,
+   service book, leave policies/applications/adjustments, students, certificates,
+   inward/outward register) pulled through `/sync/pull?entities=…&masked=true` on
+   sign-in, on reconnect and every minute; Aadhaar/PAN/bank values are only ever stored
+   masked and offline forms do not accept them. Offline reads (employee list/profile/
+   service book, leave account with the last saved balances, students, registers) show
+   "offline — showing data saved on this device at …". Offline writes (employee
+   create/edit, leave application, register entry) go to an outbox with device-generated
+   UUIDs and are pushed on reconnect; a record shows "waiting to sync" until the push
+   answers applied/merged, conflicts link to the conflict screen, server-numbered records
+   show a provisional number until synced. The device copy is wiped on sign-out and on a
+   workspace switch (with a warning when changes are unsent). Pure sync/outbox logic is
+   unit-tested with `npm run test:unit`; `npm run e2e:offline` drives the whole flow.
 
 Still to do in this phase:
 
 * **Tauri desktop shell** (Windows) running the backend as a sidecar in
   `mode=local` against SQLite (SQLCipher), with background `SyncClient` runs and
   signed auto-updates. The static export is ready to be bundled.
-* PWA service worker and an IndexedDB store for read-mostly offline use on mobile.
 * Visual document designer; school, form-submission and service-book print screens.
 
 ## Phase 3 — Domain modules

@@ -10,6 +10,7 @@ import { errorText, useToast } from "@/components/providers";
 import { Button, Input, Select } from "@/components/ui";
 import { api } from "@/lib/api";
 import { pick, useI18n } from "@/lib/i18n";
+import { localRows, orLocal } from "@/lib/offline";
 import { storedSchool, storeSchool } from "@/lib/school-admin";
 import { useSession } from "@/lib/session";
 
@@ -18,7 +19,11 @@ export type School = { id: string; name_en: string; name_gu?: string | null; [k:
 export function useSchool() {
   const schools = useQuery({
     queryKey: ["schools"],
-    queryFn: () => api<{ items: School[] }>("/data/schools", { query: { limit: 500 } }),
+    queryFn: () =>
+      orLocal(
+        () => api<{ items: School[] }>("/data/schools", { query: { limit: 500 } }),
+        async () => ({ items: (await localRows("school")) as unknown as School[] }),
+      ),
   });
   const [chosen, setChosen] = useState<string | null>(() => storedSchool());
   const list = schools.data?.items ?? [];

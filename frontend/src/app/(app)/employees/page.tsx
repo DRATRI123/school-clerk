@@ -7,13 +7,36 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { OfflineBanner, SyncBadge } from "@/components/offline";
 import { Button, Card, Empty, Input, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate, fmtMoney } from "@/lib/employee-fields";
 import { useI18n } from "@/lib/i18n";
+import { localRows, matches, withFallback, withLocal } from "@/lib/offline";
 import { useSession } from "@/lib/session";
 
 const PAGE = 25;
+const SEARCH_FIELDS = ["name_en", "name_gu", "employee_code", "designation"];
+
+type ListPage = { items: any[]; total: number };
+
+/** Server page (with this device's unsent changes marked), or the device copy when offline. */
+async function loadEmployees(q: string, page: number) {
+  return withFallback<ListPage>(
+    async () => {
+      const r = await api<ListPage>("/data/employees", { query: { q, limit: PAGE, offset: page * PAGE } });
+      // employees created on this device and not yet confirmed are listed first
+      const items = await withLocal("employee", r.items, { includeNew: (row) => page === 0 && matches(row, q, SEARCH_FIELDS) });
+      return { items, total: r.total + items.filter((x) => x._local).length };
+    },
+    async () => {
+      const rows = (await localRows("employee"))
+        .filter((r) => matches(r, q, SEARCH_FIELDS))
+        .sort((a, b) => String(a.name_en ?? "").localeCompare(String(b.name_en ?? "")));
+      return { items: rows.slice(page * PAGE, (page + 1) * PAGE), total: rows.length };
+    },
+  );
+}
 
 export default function EmployeesPage() {
   const { t, lang } = useI18n();
@@ -32,7 +55,7 @@ export default function EmployeesPage() {
 
   const query = useQuery({
     queryKey: ["employees", debounced, page],
-    queryFn: () => api("/data/employees", { query: { q: debounced, limit: PAGE, offset: page * PAGE } }),
+    queryFn: () => loadEmployees(debounced, page),
     placeholderData: keepPreviousData,
   });
 
@@ -43,7 +66,9 @@ export default function EmployeesPage() {
         header: lang === "gu" ? "નામ" : "Name",
         cell: ({ row }) => (
           <div>
-            <div className="font-medium">{(lang === "gu" ? row.original.name_gu : row.original.name_en) || row.original.name_en}</div>
+            <div className="flex flex-wrap items-center gap-2 font-medium">
+              {(lang === "gu" ? row.original.name_gu : row.original.name_en) || row.original.name_en} <SyncBadge row={row.original} />
+            </div>
             <div className="text-xs text-muted">{lang === "gu" ? row.original.name_en : row.original.name_gu}</div>
           </div>
         ),
@@ -58,8 +83,8 @@ export default function EmployeesPage() {
     ],
     [lang],
   );
-  const table = useReactTable({ data: query.data?.items ?? [], columns, getCoreRowModel: getCoreRowModel() });
-  const total = query.data?.total ?? 0;
+  const table = useReactTable({ data: query.data?.data.items ?? [], columns, getCoreRowModel: getCoreRowModel() });
+  const total = query.data?.data.total ?? 0;
 
   return (
     <>
@@ -76,6 +101,7 @@ export default function EmployeesPage() {
           )
         }
       />
+      <OfflineBanner at={query.data?.offlineAt} />
       <Card>
         <div className="border-b border-border p-4">
           <Input

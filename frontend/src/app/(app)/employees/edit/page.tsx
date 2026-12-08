@@ -10,6 +10,8 @@ import { Alert, Button, Card, CardHeader, Field, Input, PageHeader, Select, Text
 import { api } from "@/lib/api";
 import { ALL_EMPLOYEE_FIELDS, EMPLOYEE_SECTIONS, type EmpField } from "@/lib/employee-fields";
 import { useI18n } from "@/lib/i18n";
+import { enqueue, saveOrQueue, useOfflineStatus } from "@/lib/offline";
+import { employeeQuery } from "@/lib/offline/queries";
 import { useSession } from "@/lib/session";
 
 type Values = Record<string, string>;
@@ -34,11 +36,14 @@ function EmployeeEditor() {
   const router = useRouter();
   const qc = useQueryClient();
 
-  const existing = useQuery({ queryKey: ["employee", id], queryFn: () => api(`/data/employees/${id}`), enabled: !!id });
+  const existing = useQuery(employeeQuery(id));
+  const emp = existing.data?.data;
+  const sync = useOfflineStatus();
+  const offline = !!existing.data?.offlineAt || sync.online === false || (typeof navigator !== "undefined" && navigator.onLine === false);
   const form = useForm<Values>({ defaultValues: toForm(null) });
   useEffect(() => {
-    if (existing.data) form.reset(toForm(existing.data));
-  }, [existing.data, form]);
+    if (emp) form.reset(toForm(emp));
+  }, [emp, form]);
 
   const save = useMutation({
     mutationFn: async (values: Values) => {
@@ -48,14 +53,25 @@ function EmployeeEditor() {
         // send only changed fields: masked sensitive values are never sent back
         if (id ? dirty[f.key] : values[f.key] !== "") fields[f.key] = toApi(f, values[f.key]);
       }
-      if (id) return api(`/data/employees/${id}`, { method: "PATCH", body: { fields, expected_version: existing.data?.version } });
-      return api("/data/employees", { method: "POST", body: { id: crypto.randomUUID(), fields } });
+      const rid = id ?? crypto.randomUUID(); // generated here, so an offline create keeps its id
+      // offline, the change goes to the device outbox (without sensitive fields) and is
+      // pushed through /sync on reconnect; it shows as "waiting to sync" until then
+      const change = { entity: "employee", recordId: rid, baseVersion: emp?.version ?? 0, fields };
+      if (emp?._local) return { id: rid, queued: !!(await enqueue(change)) }; // not on the server yet
+      const { result, queued } = await saveOrQueue(
+        () =>
+          id
+            ? api(`/data/employees/${id}`, { method: "PATCH", body: { fields, expected_version: emp?.version } })
+            : api("/data/employees", { method: "POST", body: { id: rid, fields } }),
+        change,
+      );
+      return { id: result?.id ?? rid, queued: !!queued };
     },
-    onSuccess: (emp) => {
+    onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["employees"] });
-      qc.invalidateQueries({ queryKey: ["employee", emp.id] });
-      toast(t("saved"));
-      router.push(`/employees/view/?id=${emp.id}`);
+      qc.invalidateQueries({ queryKey: ["employee", r.id] });
+      toast(r.queued ? t("savedOffline") : t("saved"));
+      router.push(`/employees/view/?id=${r.id}`);
     },
     onError: (e) => toast(errorText(e), "danger"),
   });
@@ -63,16 +79,18 @@ function EmployeeEditor() {
   const canSensitive = can("employee.sensitive.read");
   return (
     <>
-      <PageHeader title={id ? `${t("edit")}: ${existing.data?.name_gu || existing.data?.name_en || ""}` : t("newEmployee")} />
+      <PageHeader title={id ? `${t("edit")}: ${emp?.name_gu || emp?.name_en || ""}` : t("newEmployee")} />
       <form onSubmit={form.handleSubmit((v) => save.mutate(v))} className="flex flex-col gap-6">
         {save.isError && <Alert tone="danger">{errorText(save.error)}</Alert>}
+        {offline && <Alert tone="warning">{t("offlineSensitiveHint")}</Alert>}
         {EMPLOYEE_SECTIONS.map((section) => (
           <Card key={section.id}>
             <CardHeader title={t(section.titleKey)} />
             <div className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
               {section.fields.map((f) => {
                 const label = lang === "gu" ? f.gu : f.en;
-                const disabled = (f.perm && !can(f.perm)) || (f.sensitive && !!id && !canSensitive);
+                // sensitive values are never kept on the device: they are entered online only
+                const disabled = (f.perm && !can(f.perm)) || (f.sensitive && ((!!id && !canSensitive) || offline));
                 const reg = form.register(f.key, f.key === "name_en" ? { required: "Required / ફરજિયાત" } : undefined);
                 return (
                   <Field key={f.key} label={label} error={form.formState.errors[f.key]?.message as string} className={f.type === "textarea" ? "sm:col-span-2 lg:col-span-3" : ""}>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
+import { OfflineBanner, SyncBadge } from "@/components/offline";
 import { errorText, useToast } from "@/components/providers";
 import { useWorkflowRecords, WorkflowStatus } from "@/components/workflow-status";
 import { Alert, Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
@@ -13,6 +14,8 @@ import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/employee-fields";
 import { useI18n } from "@/lib/i18n";
 import { type LeaveApp, type LeaveType, STATUS_TONE, typeLabel } from "@/lib/leave";
+import { type LocalRow, loadSnapshot, saveOrQueue, saveSnapshot, useOfflineStatus, withFallback, withLocal } from "@/lib/offline";
+import { employeeQuery, localLeave, localLeaveTypes } from "@/lib/offline/queries";
 import { useSession } from "@/lib/session";
 
 type Account = {
@@ -26,14 +29,48 @@ type Account = {
   notice_gu: string;
 };
 
+type Row = LeaveApp & Partial<LocalRow>;
+
+/** The leave account from the server (kept on the device for offline use), or offline the
+ * last saved account with the applications and adjustments on the device. */
+function loadAccount(id: string) {
+  return withFallback<Omit<Account, "applications"> & { applications: Row[]; snapshotAt?: string | null }>(
+    async () => {
+      const a = await api<Account>(`/leave/employees/${id}`);
+      void saveSnapshot("leave-account", id, a).catch(() => {});
+      const applications = await withLocal("leave_application", a.applications as any[], { includeNew: (r) => r.employee_id === id });
+      return { ...a, applications: applications as Row[] };
+    },
+    async () => {
+      const [snap, local, policy] = await Promise.all([loadSnapshot<Account>("leave-account", id), localLeave(id), localLeaveTypes()]);
+      const base = snap?.value;
+      if (!base && !policy) return null;
+      return {
+        as_of: base?.as_of ?? new Date().toISOString().slice(0, 10),
+        service_start: base?.service_start ?? null,
+        policy: base?.policy ?? policy!.policy,
+        // balances need the server's ledger: only the last saved ones can be shown
+        types: base?.types ?? policy!.types.map((x) => ({ ...x, balance: "—", ledger: [] })),
+        applications: local.applications as Row[],
+        adjustments: local.adjustments as any[],
+        notice_en: base?.notice_en ?? "",
+        notice_gu: base?.notice_gu ?? "",
+        snapshotAt: snap?.saved_at ?? null,
+      };
+    },
+  );
+}
+
 function LeaveAccount() {
   const { t, lang } = useI18n();
   const toast = useToast();
   const qc = useQueryClient();
-  const { can } = useSession();
+  const { can, session } = useSession();
   const id = useSearchParams().get("id");
-  const emp = useQuery({ queryKey: ["employee", id], queryFn: () => api(`/data/employees/${id}`), enabled: !!id });
-  const acc = useQuery<Account>({ queryKey: ["leave-employee", id], queryFn: () => api(`/leave/employees/${id}`), enabled: !!id });
+  const emp = useQuery(employeeQuery(id));
+  const acc = useQuery({ queryKey: ["leave-employee", id], queryFn: () => loadAccount(id!), enabled: !!id });
+  const sync = useOfflineStatus();
+  const offline = !!acc.data?.offlineAt || sync.online === false || (typeof navigator !== "undefined" && navigator.onLine === false);
   const [openLedger, setOpenLedger] = useState<string | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
   const [adjOpen, setAdjOpen] = useState(false);
@@ -50,12 +87,36 @@ function LeaveAccount() {
     qc.invalidateQueries({ queryKey: ["service-book", id] });
   };
   const apply = useMutation({
-    mutationFn: () =>
-      api("/leave/applications", {
-        method: "POST",
-        body: { ...form, employee_id: id, days: form.days || undefined, reason: form.reason || undefined, order_number: form.order_number || undefined },
-      }),
-    onSuccess: () => (refresh(), setApplyOpen(false), toast(t("saved"))),
+    mutationFn: async () => {
+      const online = () =>
+        api("/leave/applications", {
+          method: "POST",
+          body: { ...form, employee_id: id, days: form.days || undefined, reason: form.reason || undefined, order_number: form.order_number || undefined },
+        });
+      // without the days the server has to count them from the policy: online only
+      if (!form.days) {
+        if (offline) throw new Error(t("offlineDaysRequired"));
+        return { queued: false, result: await online() };
+      }
+      // offline: queued in the device outbox with a device-generated id and pushed through
+      // /sync on reconnect, where the server runs the same balance and overlap checks
+      const { queued } = await saveOrQueue(online, {
+        entity: "leave_application",
+        recordId: crypto.randomUUID(),
+        fields: {
+          employee_id: id,
+          leave_type: form.leave_type,
+          from_date: form.from_date,
+          to_date: form.to_date,
+          days: form.days,
+          reason: form.reason || null,
+          order_number: form.order_number || null,
+          entered_by: session?.user_id ?? null,
+        },
+      });
+      return { queued: !!queued };
+    },
+    onSuccess: (r) => (refresh(), setApplyOpen(false), toast(r.queued ? t("savedOffline") : t("saved"))),
     onError: (e) => toast(errorText(e), "danger"),
   });
   const approve = useMutation({
@@ -76,8 +137,8 @@ function LeaveAccount() {
 
   if (acc.error) return <Alert tone="warning">{errorText(acc.error)}</Alert>;
   if (!acc.data || !emp.data) return <Spinner />;
-  const a = acc.data;
-  const e = emp.data;
+  const a = acc.data.data;
+  const e = emp.data.data;
   const lbl = (x: LeaveType) => (lang === "gu" ? x.label_gu || x.label_en : x.label_en);
   const balanceTypes = a.types.filter((x) => x.keeps_balance);
 
@@ -104,7 +165,9 @@ function LeaveAccount() {
           </>
         }
       />
-      <Alert>{lang === "gu" ? a.notice_gu : a.notice_en}</Alert>
+      <OfflineBanner at={acc.data.offlineAt} />
+      {acc.data.offlineAt != null && <Alert tone="warning">{t("offlineBalancesNote")}</Alert>}
+      {(a.notice_en || a.notice_gu) && <Alert>{lang === "gu" ? a.notice_gu : a.notice_en}</Alert>}
 
       <div className="my-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {balanceTypes.map((x) => (
@@ -136,11 +199,11 @@ function LeaveAccount() {
                     </td>
                     <td className="px-2 text-right tabular">{x.days}</td>
                     <td className="px-2">
-                      <Badge tone={STATUS_TONE[x.status]}>{t(x.status)}</Badge>{" "}
+                      <Badge tone={STATUS_TONE[x.status ?? "submitted"]}>{t(x.status ?? "submitted")}</Badge> <SyncBadge row={x} />{" "}
                       <WorkflowStatus entity="leave_application" recordId={x.id} info={wf.records[x.id]} required={wf.required} pending={x.status === "submitted"} />
                     </td>
                     <td className="whitespace-nowrap px-5 text-right">
-                      {x.status === "submitted" && can("leave.approve") && !wf.required && (
+                      {x.status === "submitted" && !x._local && can("leave.approve") && !wf.required && (
                         <Button size="sm" onClick={() => approve.mutate(x.id)} disabled={approve.isPending} data-testid="approve-leave">
                           {t("approve")}
                         </Button>
@@ -216,8 +279,11 @@ function LeaveAccount() {
           <Field label={t("toDate")}>
             <Input type="date" required value={form.to_date} onChange={(ev) => setForm({ ...form, to_date: ev.target.value })} data-testid="leave-to" />
           </Field>
-          <Field label={t("days")} hint={lang === "gu" ? "ખાલી રાખો તો તારીખો પરથી ગણાશે" : "Leave empty to count from the dates"}>
-            <Input type="number" step="0.5" min="0.5" value={form.days} onChange={(ev) => setForm({ ...form, days: ev.target.value })} />
+          <Field
+            label={t("days")}
+            hint={offline ? t("offlineDaysRequired") : lang === "gu" ? "ખાલી રાખો તો તારીખો પરથી ગણાશે" : "Leave empty to count from the dates"}
+          >
+            <Input type="number" step="0.5" min="0.5" required={offline} value={form.days} onChange={(ev) => setForm({ ...form, days: ev.target.value })} data-testid="leave-days" />
           </Field>
           <Field label={t("orderNumber")}>
             <Input value={form.order_number} onChange={(ev) => setForm({ ...form, order_number: ev.target.value })} />

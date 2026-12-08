@@ -27,13 +27,15 @@ class ChangeIn(BaseModel):
 
 class PushIn(BaseModel):
     changes: list[ChangeIn]
+    # browser caches ask for records echoed back with sensitive fields masked
+    masked: bool = False
 
 
 @router.post("/push")
 def push(body: PushIn, ctx: WorkspaceContext = Depends(workspace_context)):
     if len(body.changes) > ctx.settings.sync_push_max_changes:
         raise HTTPException(413, f"At most {ctx.settings.sync_push_max_changes} changes per push")
-    results = ctx.records.push([PushChange(**c.model_dump()) for c in body.changes])
+    results = ctx.records.push([PushChange(**c.model_dump()) for c in body.changes], masked=body.masked)
     ctx.commit()  # results are only returned once durably stored
     return {"results": results}
 
@@ -42,9 +44,17 @@ def push(body: PushIn, ctx: WorkspaceContext = Depends(workspace_context)):
 def pull(
     since: int = Query(0, ge=0),
     limit: int | None = Query(None, ge=1, le=2000),
+    entities: str | None = Query(None, max_length=2000, description="Comma-separated entity names to include"),
+    masked: bool = Query(False, description="Mask sensitive fields even for users allowed to read them"),
     ctx: WorkspaceContext = Depends(workspace_context),
 ):
-    data = ctx.records.pull(since, limit or ctx.settings.sync_pull_page_size)
+    wanted = None
+    if entities:
+        wanted = {e.strip() for e in entities.split(",") if e.strip()}
+        unknown = wanted - set(ENTITIES)
+        if unknown:
+            raise HTTPException(422, f"Unknown entities: {', '.join(sorted(unknown))}")
+    data = ctx.records.pull(since, limit or ctx.settings.sync_pull_page_size, entities=wanted, masked=masked)
     ctx.commit()
     return data
 

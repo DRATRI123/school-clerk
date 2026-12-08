@@ -6,11 +6,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { OfflineBanner, SyncBadge } from "@/components/offline";
 import { SchoolPicker, useSchool } from "@/components/school-picker";
 import { Badge, Button, Card, Empty, Input, PageHeader, Select, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/employee-fields";
 import { useI18n } from "@/lib/i18n";
+import { localRows, matches, withFallback } from "@/lib/offline";
 import { optLabel, STATUSES, type Student, studentName } from "@/lib/school-admin";
 import { useSession } from "@/lib/session";
 
@@ -38,21 +40,38 @@ export default function StudentsPage() {
   const list = useQuery({
     queryKey: ["students", school.schoolId, debounced, standard, division, status, page],
     queryFn: () =>
-      api<{ total: number; items: Student[] }>("/school/students", {
-        query: {
-          school_id: school.schoolId,
-          q: debounced,
-          standard,
-          division,
-          status,
-          limit: PAGE,
-          offset: page * PAGE,
+      withFallback<{ total: number; items: Student[] }>(
+        () =>
+          api("/school/students", {
+            query: {
+              school_id: school.schoolId,
+              q: debounced,
+              standard,
+              division,
+              status,
+              limit: PAGE,
+              offset: page * PAGE,
+            },
+          }),
+        async () => {
+          // offline: the students of this school saved on the device, filtered the same way
+          const rows = (await localRows<Student>("student"))
+            .filter(
+              (s) =>
+                s.school_id === school.schoolId &&
+                (!status || s.status === status) &&
+                (!standard || String(s.current_standard ?? "") === standard) &&
+                (!division || String(s.division ?? "").toLowerCase() === division.toLowerCase()) &&
+                matches(s, debounced, ["name_en", "name_gu", "gr_number", "father_name_en", "father_name_gu"]),
+            )
+            .sort((a, b) => (Number(a.gr_number) || 0) - (Number(b.gr_number) || 0) || String(a.gr_number).localeCompare(String(b.gr_number)));
+          return { total: rows.length, items: rows.slice(page * PAGE, (page + 1) * PAGE) };
         },
-      }),
+      ),
     enabled: !!school.schoolId,
     placeholderData: keepPreviousData,
   });
-  const total = list.data?.total ?? 0;
+  const total = list.data?.data.total ?? 0;
 
   return (
     <>
@@ -89,6 +108,7 @@ export default function StudentsPage() {
           </>
         }
       />
+      <OfflineBanner at={list.data?.offlineAt} />
       <Card>
         <div className="flex flex-wrap gap-3 border-b border-border p-4">
           <Input
@@ -148,7 +168,7 @@ export default function StudentsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {(list.data?.items ?? []).map((s) => (
+              {(list.data?.data.items ?? []).map((s) => (
                 <tr
                   key={s.id}
                   className="cursor-pointer hover:bg-surface-2"
@@ -156,7 +176,9 @@ export default function StudentsPage() {
                 >
                   <td className="px-4 py-2.5 tabular">{s.gr_number}</td>
                   <td className="px-4 py-2.5">
-                    <div className="font-medium">{studentName(s, lang)}</div>
+                    <div className="font-medium">
+                      {studentName(s, lang)} <SyncBadge row={s} />
+                    </div>
                     <div className="text-xs text-muted">{lang === "gu" ? s.name_en : s.name_gu}</div>
                   </td>
                   <td className="px-4 py-2.5">{[s.current_standard, s.division].filter(Boolean).join(" ")}</td>

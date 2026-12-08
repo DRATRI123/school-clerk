@@ -8,12 +8,15 @@ import { Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { ServiceEventAttachments } from "@/components/files";
+import { OfflineBanner, SyncBadge } from "@/components/offline";
 import { errorText, useToast } from "@/components/providers";
 import { useWorkflowRecords, WorkflowStatus } from "@/components/workflow-status";
 import { Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, PageHeader, Select, Spinner, Tabs, Textarea } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 import { EMPLOYEE_SECTIONS, SERVICE_EVENT_TYPES, fmtDate, fmtMoney } from "@/lib/employee-fields";
 import { useI18n } from "@/lib/i18n";
+import { withFallback } from "@/lib/offline";
+import { employeeQuery, serviceBookFallback } from "@/lib/offline/queries";
 import { useSession } from "@/lib/session";
 
 type Tab = "profile" | "service" | "history";
@@ -197,7 +200,10 @@ function ServiceBook({ emp }: { emp: any }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [fixOpen, setFixOpen] = useState(false);
-  const book = useQuery({ queryKey: ["service-book", emp.id], queryFn: () => api(`/data/employees/${emp.id}/service-book`) });
+  const book = useQuery({
+    queryKey: ["service-book", emp.id],
+    queryFn: () => withFallback(() => api(`/data/employees/${emp.id}/service-book`), serviceBookFallback(emp.id)),
+  });
   const wf = useWorkflowRecords("service_event");
   const form = useForm<Record<string, string>>({ defaultValues: { event_type: "increment" } });
   const typeLabel = (v: string) => {
@@ -241,7 +247,7 @@ function ServiceBook({ emp }: { emp: any }) {
     onError: (e) => toast(errorText(e), "danger"),
   });
 
-  const events = book.data?.events ?? [];
+  const events = book.data?.data.events ?? [];
   return (
     <Card>
       <CardHeader
@@ -280,6 +286,7 @@ function ServiceBook({ emp }: { emp: any }) {
                 ) : (
                   <Badge tone="warning">{ev.status}</Badge>
                 )}
+                <SyncBadge row={ev} />
                 <WorkflowStatus entity="service_event" recordId={ev.id} info={wf.records[ev.id]} required={wf.required} pending={ev.status === "submitted" || ev.status === "draft"} />
                 {ev.status !== "approved" && !wf.required && can("service.approve") && (ev.entered_by !== session?.user_id || ["owner", "headmaster"].includes(workspace?.role ?? "")) && (
                   <Button size="sm" variant="ghost" onClick={() => approve.mutate(ev.id)}>
@@ -356,6 +363,7 @@ function History({ emp }: { emp: any }) {
   return (
     <Card>
       <CardHeader title={t("history")} />
+      {hist.isError && <Empty>{errorText(hist.error)}</Empty>}
       <ul className="divide-y divide-border">
         {(hist.data ?? [])
           .slice()
@@ -406,12 +414,13 @@ function EmployeeView() {
   const { t, lang } = useI18n();
   const { can } = useSession();
   const [tab, setTab] = useState<Tab>("profile");
-  const emp = useQuery({ queryKey: ["employee", id], queryFn: () => api(`/data/employees/${id}`), enabled: !!id });
+  const emp = useQuery(employeeQuery(id));
   if (emp.isLoading) return <Spinner />;
   if (emp.isError) return <p className="text-danger">{errorText(emp.error)}</p>;
-  const e = emp.data;
+  const e = emp.data!.data;
   return (
     <>
+      <OfflineBanner at={emp.data!.offlineAt} />
       <PageHeader
         title={(lang === "gu" ? e.name_gu : e.name_en) || e.name_en}
         sub={[lang === "gu" ? e.name_en : e.name_gu, e.employee_code, e.designation].filter(Boolean).join(" · ")}
@@ -458,6 +467,11 @@ function EmployeeView() {
           { id: "history", label: t("history") },
         ]}
       />
+      {e._sync && e._sync !== "synced" && (
+        <div className="mb-4">
+          <SyncBadge row={e} /> {e._error && <span className="text-sm text-danger">{e._error}</span>}
+        </div>
+      )}
       {tab === "profile" && <Profile emp={e} />}
       {tab === "service" && <ServiceBook emp={e} />}
       {tab === "history" && <History emp={e} />}
