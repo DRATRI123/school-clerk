@@ -123,8 +123,23 @@ Still to do in this phase:
   monthly register with daily and per-student totals (XLSX). Inward/outward register
   numbered per school, direction and calendar year, with XLSX export. API under
   `/api/v1/school`, UI under Students, General Register, Attendance and Inward /
-  outward. **Still to do:** stock, library, grant and inspection registers;
-  promotion of a class to the next standard at year end; student photos and
+  outward. Year-end promotion per standard/division (preview, then one audited
+  batch: promote, detain, left, passed out) records a class-enrolment row per
+  student per academic year; the attendance marking and the monthly register use
+  that history for the month's academic year, and the student profile shows the
+  class history. Registers page tabs (school-scoped, `register.read`/`register.write`,
+  XLSX with Gujarati headers): stock register (dead stock / consumables; receipts and
+  issues with voucher and party, running balance per item, refused if the balance
+  would go negative on any date; yearly physical verification against the book
+  balance), library (accession number unique per school, issue/return to students or
+  staff, overdue list, accession register), grant register (sanction order, expenditure
+  with voucher, utilisation balance and certificate data; spending beyond the grant
+  needs a written reason, flagged and audited) and inspection register (visits,
+  compliance points with status and action taken, open-points list). Stock movements
+  and grant entries are written only through the API (internal `register.ledger`
+  permission), never by a plain sync push. **Still to do:** a printable utilisation
+  certificate layout in the department's format; library fines; offline entry of stock
+  and grant movements; student photos and
   document uploads; certificate cancellation; offline-safe serial numbers (devices
   should request numbers from the server); confirmation of the Gujarati number
   spellings and the LC layout against the department's prescribed format (open

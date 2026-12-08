@@ -35,7 +35,8 @@ import {
 } from "@/lib/school-admin";
 import { useSession } from "@/lib/session";
 
-type Profile = { student: Student; school: any; certificates: Certificate[] };
+type Enrolment = { id: string; academic_year: string; standard: string; division: string; result: string | null };
+type Profile = { student: Student; school: any; certificates: Certificate[]; enrolments?: Enrolment[] };
 
 const fileName = (c: Certificate, ext: string) => `${c.certificate_number.replaceAll("/", "-")}.${ext}`;
 
@@ -305,6 +306,36 @@ function StudentProfile() {
             </table>
           )}
         </Card>
+        {(q.data!.enrolments ?? []).length > 0 && (
+          <Card>
+            <CardHeader title={t("classHistory")} />
+            <table className="w-full text-sm">
+              <tbody className="divide-y divide-border">
+                {q.data!.enrolments!.map((e) => (
+                  <tr key={e.id}>
+                    <td className="px-4 py-2.5 tabular">{e.academic_year}</td>
+                    <td className="px-4 py-2.5">
+                      {t("standard")} {e.standard} {e.division}
+                    </td>
+                    <td className="px-4 py-2.5">{e.result && (
+                        <Badge>
+                          {e.result === "promoted"
+                            ? t("promote")
+                            : e.result === "detained"
+                              ? t("detain")
+                              : e.result === "left"
+                                ? t("leftSchool")
+                                : e.result === "passed"
+                                  ? t("passedOut")
+                                  : e.result}
+                        </Badge>
+                      )}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        )}
         {STUDENT_SECTIONS.map((section) => (
           <Card key={section.id}>
             <CardHeader title={lang === "gu" ? section.gu : section.en} />

@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { BookOpen, CalendarCheck, Plus } from "lucide-react";
+import { ArrowUpCircle, BookOpen, CalendarCheck, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -72,6 +72,13 @@ export default function StudentsPage() {
                 <CalendarCheck size={16} /> {t("attendance")}
               </Button>
             </Link>
+            {can("student.write") && (
+              <Link href="/students/promotion/">
+                <Button variant="secondary">
+                  <ArrowUpCircle size={16} /> {t("promotion")}
+                </Button>
+              </Link>
+            )}
             {can("student.write") && school.schoolId && (
               <Link href="/students/edit/">
                 <Button>

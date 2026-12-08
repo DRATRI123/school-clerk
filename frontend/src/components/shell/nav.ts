@@ -32,7 +32,7 @@ export const NAV: { href: string; label: Key; icon: LucideIcon; perm?: string }[
   { href: "/students/", label: "students", icon: GraduationCap, perm: "student.read" },
   { href: "/students/gr/", label: "grRegister", icon: BookOpen, perm: "student.read" },
   { href: "/students/attendance/", label: "attendance", icon: CalendarCheck, perm: "student.read" },
-  { href: "/registers/", label: "inwardOutward", icon: Mail, perm: "register.read" },
+  { href: "/registers/", label: "registers", icon: Mail, perm: "register.read" },
   { href: "/forms/", label: "forms", icon: FileSpreadsheet, perm: "form.read" },
   { href: "/formulas/", label: "formulas", icon: Sigma },
   { href: "/documents/", label: "documents", icon: FileText, perm: "document.generate" },

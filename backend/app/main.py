@@ -137,6 +137,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         salary,
         salary_tax,
         school_admin,
+        school_registers,
         sync,
         workflow,
     )
@@ -154,6 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(reports.router, prefix=v1)
     app.include_router(school_admin.router, prefix=v1)
     app.include_router(salary_tax.router, prefix=v1)
+    app.include_router(school_registers.router, prefix=v1)
     app.include_router(salary.router, prefix=v1)
     app.include_router(admin.platform, prefix=v1)
     app.include_router(records.router, prefix=v1 + "/data")
