@@ -16,7 +16,8 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass, field
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.db import utcnow
@@ -31,6 +32,7 @@ from app.models import (
     SyncConflict,
     SyncReceipt,
 )
+from app.school_admin.numbering import NumberingError
 
 from .registry import (
     ENTITIES,
@@ -84,6 +86,7 @@ class Actor:
     school_ids: list[str] | None = None  # None = all schools
     device_id: str | None = None
     ip: str | None = None
+    role: str | None = None  # membership role (owner/admin may change others' shared rows)
 
     def can(self, perm: str) -> bool:
         return perm in self.permissions
@@ -111,6 +114,10 @@ def spec_for(entity: str) -> EntitySpec:
     return spec
 
 
+# Attempts to find a free server-assigned number when concurrent writers race for it.
+NUMBERING_ATTEMPTS = 5
+
+
 class RecordService:
     def __init__(self, session: Session, actor: Actor, mode: str = "cloud"):
         self.s = session
@@ -122,17 +129,44 @@ class RecordService:
         spec = spec_for(entity)
         self.actor.require(ENTITY_PERMISSIONS[entity][0])
         obj = self.s.get(spec.model, _uuid(record_id))
-        if obj is None or (obj.deleted_at is not None and not include_deleted) or not self._school_ok(obj):
+        if obj is None or (obj.deleted_at is not None and not include_deleted) or not self.can_see(obj):
             raise NotFound(f"{entity} not found")
         return obj
 
     def query(self, entity: str):
+        """Live rows of ``entity`` this actor may read: every list, report and search
+        builds on this, so school scope and row-level visibility apply everywhere."""
         spec = spec_for(entity)
         self.actor.require(ENTITY_PERMISSIONS[entity][0])
         stmt = select(spec.model).where(spec.model.deleted_at.is_(None))
-        if spec.school_scoped and self.actor.school_ids is not None:
-            stmt = stmt.where(spec.model.school_id.in_([_uuid(x) for x in self.actor.school_ids]))
+        for cond in self.row_filter(entity, spec.model):
+            stmt = stmt.where(cond)
         return stmt
+
+    def row_filter(self, entity: str, model) -> list:
+        """SQL conditions restricting ``model`` (the class or an alias) to rows the actor
+        may see; also used for joined relations in reports."""
+        spec = spec_for(entity)
+        conds = []
+        ids = self.actor.school_ids
+        if ids is not None:
+            uids = [_uuid(x) for x in ids]
+            if spec.school_scoped:
+                cond = model.school_id.in_(uids)
+                conds.append(or_(cond, model.school_id.is_(None)) if spec.school_optional else cond)
+            if spec.employee_scoped:
+                in_scope = select(Employee.id).where(or_(Employee.school_id.in_(uids), Employee.school_id.is_(None)))
+                conds.append(or_(model.employee_id.is_(None), model.employee_id.in_(in_scope)))
+        if spec.visibility is not None:
+            conds.append(spec.visibility.clause(self.actor, model))
+        return conds
+
+    def can_see(self, obj) -> bool:
+        """Python counterpart of :meth:`row_filter` for a loaded row (deleted or not)."""
+        spec = MODEL_SPECS.get(type(obj))
+        if not self._school_ok(obj):
+            return False
+        return spec is None or spec.visibility is None or spec.visibility.allows(self.actor, obj)
 
     def to_dict(self, entity: str, obj) -> dict:
         spec = spec_for(entity)
@@ -148,6 +182,20 @@ class RecordService:
         if self.s.get(spec.model, rid) is not None:
             raise VersionConflict(f"{entity} {rid} already exists")
         self._check_limits(spec)
+        vis = spec.visibility
+        if vis is not None and vis.assign_owner:
+            owner = clean.get(vis.owner_field)
+            if owner is not None and str(owner) != str(self.actor.user_id) and not vis.bypass(self.actor):
+                raise Forbidden(f"'{vis.owner_field}' must be the current user")
+            clean[vis.owner_field] = self.actor.user_id
+        if spec.assign_numbers is None or self.mode != "cloud":
+            obj = self._insert(spec, rid, clean)
+        else:
+            obj = self._insert_numbered(spec, rid, clean)
+        self._after_write(spec, obj, "upsert", sorted(clean), source="api", base_version=0, fields=clean)
+        return obj
+
+    def _insert(self, spec: EntitySpec, rid: uuid.UUID, clean: dict):
         self._check_unique(spec, clean, None)
         obj = spec.model(id=rid, **clean)
         obj.version = 1 if self.mode == "cloud" else 0
@@ -157,8 +205,32 @@ class RecordService:
             raise Forbidden("Not permitted for this school")
         self.s.add(obj)
         self.s.flush()
-        self._after_write(spec, obj, "upsert", sorted(clean), source="api", base_version=0, fields=clean)
         return obj
+
+    def _insert_numbered(self, spec: EntitySpec, rid: uuid.UUID, clean: dict):
+        """The server owns register numbers: whatever number the client sent is provisional.
+        If a concurrent writer took the number between reading the maximum and inserting,
+        the unique check / constraint fails inside a savepoint and the next number is tried."""
+        for attempt in range(NUMBERING_ATTEMPTS):
+            try:
+                spec.assign_numbers(self, clean)
+            except NumberingError as exc:
+                raise ServiceError(str(exc), code="invalid_value") from exc
+            savepoint = self.s.begin_nested()
+            try:
+                obj = self._insert(spec, rid, clean)
+            except (IntegrityError, VersionConflict) as exc:
+                savepoint.rollback()
+                if isinstance(exc, VersionConflict) and exc.code != "duplicate":
+                    raise
+                if attempt == NUMBERING_ATTEMPTS - 1:
+                    raise VersionConflict(
+                        "Could not assign a register number; please try again", code="numbering_busy"
+                    ) from exc
+                continue
+            savepoint.commit()
+            return obj
+        raise AssertionError("unreachable")
 
     def update(
         self, entity: str, record_id, fields: dict, *, expected_version: int | None = None, unlock: bool = False
@@ -166,6 +238,7 @@ class RecordService:
         spec = spec_for(entity)
         self.actor.require(ENTITY_PERMISSIONS[entity][1])
         obj = self.get(entity, record_id)
+        self._check_owner_write(spec, obj)
         if not unlock:
             self._check_unlocked(spec, obj)
         if expected_version is not None and obj.version != expected_version:
@@ -176,6 +249,7 @@ class RecordService:
         changed = self._changed(spec, obj, clean)
         if not changed:
             return obj
+        self._check_immutable(spec, changed)
         base = obj.version
         self._check_unique(spec, {k: clean[k] for k in changed}, obj)
         self._apply(obj, {k: clean[k] for k in changed})
@@ -195,6 +269,7 @@ class RecordService:
         if spec.delete_permission:
             self.actor.require(spec.delete_permission)
         obj = self.get(entity, record_id)
+        self._check_owner_write(spec, obj)
         self._check_unlocked(spec, obj)
         if expected_version is not None and obj.version != expected_version:
             raise VersionConflict("Record was changed by someone else", details={"current_version": obj.version})
@@ -213,6 +288,16 @@ class RecordService:
                 f"This {spec.name.replace('_', ' ')} is {getattr(obj, field)} and can no longer be edited",
                 code="locked",
             )
+
+    def _check_owner_write(self, spec: EntitySpec, obj) -> None:
+        if spec.visibility is not None and not spec.visibility.may_write(self.actor, obj):
+            raise Forbidden(f"Only the person who created this {spec.name.replace('_', ' ')} can change it")
+
+    @staticmethod
+    def _check_immutable(spec: EntitySpec, changed) -> None:
+        frozen = sorted(set(changed) & spec.immutable)
+        if frozen:
+            raise Forbidden(f"These fields cannot be changed once created: {', '.join(frozen)}", code="immutable")
 
     def _clean(self, spec: EntitySpec, fields: dict, creating: bool = False) -> dict:
         allowed = set(spec.fields)
@@ -266,9 +351,17 @@ class RecordService:
 
     def _school_ok(self, obj) -> bool:
         spec = MODEL_SPECS.get(type(obj))
-        if self.actor.school_ids is None or spec is None or not spec.school_scoped or obj.school_id is None:
+        if self.actor.school_ids is None or spec is None:
             return True
-        return str(obj.school_id) in {str(x) for x in self.actor.school_ids}
+        allowed = {str(x) for x in self.actor.school_ids}
+        if spec.school_scoped and obj.school_id is not None and str(obj.school_id) not in allowed:
+            return False
+        if spec.employee_scoped and getattr(obj, "employee_id", None) is not None:
+            with self.s.no_autoflush:
+                emp = self.s.get(Employee, obj.employee_id)
+            if emp is not None and emp.school_id is not None and str(emp.school_id) not in allowed:
+                return False
+        return True
 
     def _check_limits(self, spec: EntitySpec) -> None:
         if self.mode != "cloud" or spec.model is not Employee:
@@ -396,8 +489,11 @@ class RecordService:
             self._mark_sync_source(created)
             return {"status": "applied", "version": created.version, "record": self._sync_view(spec, created)}
 
-        if not self._school_ok(obj):
-            raise Forbidden("Not permitted for this school")
+        if not self.can_see(obj):
+            # hidden rows (another user's, another school's) are reported as unknown,
+            # never echoed back with their data
+            raise NotFound(f"{ch.entity} not found")
+        self._check_owner_write(spec, obj)
         if ch.base_version > obj.version:
             raise ServiceError("base_version is ahead of the server", code="invalid_base_version")
         self._check_unlocked(spec, obj)
@@ -459,6 +555,7 @@ class RecordService:
                     spec, obj, "delete", ["deleted_at"], source="sync", base_version=ch.base_version, fields={}
                 )
         elif differing:
+            self._check_immutable(spec, differing)
             base = obj.version
             self._check_unique(spec, {k: clean[k] for k in differing}, obj)
             self._apply(obj, {k: clean[k] for k in differing})
@@ -501,6 +598,11 @@ class RecordService:
         return data
 
     def pull(self, since: int, limit: int) -> dict:
+        """Changes after ``since``. Rows the actor may not read are skipped, but the
+        cursor still moves past them (it is the last change-log row *scanned*), so a
+        page made only of hidden rows returns no changes and a client never stalls.
+        A row that the device could read before but no longer can (a report made
+        private) is sent as ``op: "revoke"`` without data, so the device drops it."""
         self.actor.require("sync.use")
         rows = self.s.scalars(
             select(ChangeLog).where(ChangeLog.seq > since).order_by(ChangeLog.seq).limit(limit + 1)
@@ -516,7 +618,11 @@ class RecordService:
             if spec is None or not self.actor.can(ENTITY_PERMISSIONS[entity][0]):
                 continue
             obj = self.s.get(spec.model, rid)
-            if obj is None or not self._school_ok(obj):
+            if obj is None:
+                continue
+            if not self.can_see(obj):
+                if self._school_ok(obj) and self._was_visible(spec, rid):
+                    changes.append({"seq": r.seq, "entity": entity, "id": str(rid), "op": "revoke", "data": None})
                 continue
             changes.append(
                 {
@@ -531,17 +637,38 @@ class RecordService:
         cursor = rows[-1].seq if rows else since
         return {"changes": changes, "cursor": cursor, "has_more": has_more, "server_time": utcnow().isoformat()}
 
+    def _was_visible(self, spec: EntitySpec, record_id) -> bool:
+        """Could this actor read an earlier version of a row it can no longer see?
+        Only rows with a share flag can be withdrawn; owners never change."""
+        vis = spec.visibility
+        if vis is None or vis.shared_flag is None:
+            return False
+        snapshots = self.s.scalars(
+            select(RecordRevision.data).where(RecordRevision.entity == spec.name, RecordRevision.record_id == record_id)
+        )
+        return any(vis.allows(self.actor, d or {}) for d in snapshots)
+
+    def can_see_conflict(self, c: SyncConflict) -> bool:
+        """A conflict shows record data: only for readers of that entity and row."""
+        spec = ENTITIES.get(c.entity)
+        if spec is None or not self.actor.can(ENTITY_PERMISSIONS[c.entity][0]):
+            return False
+        obj = self.s.get(spec.model, c.record_id)
+        return obj is not None and self.can_see(obj)
+
     def resolve_conflict(self, conflict_id, strategy: str, fields: dict | None = None) -> dict:
         self.actor.require("sync.resolve")
         c = self.s.get(SyncConflict, _uuid(conflict_id))
-        if c is None:
+        if c is None or not self.can_see_conflict(c):
             raise NotFound("Conflict not found")
         if c.status != "open":
             raise ServiceError("Conflict already resolved", code="already_resolved")
         spec = spec_for(c.entity)
+        self.actor.require(ENTITY_PERMISSIONS[c.entity][1])
         obj = self.s.get(spec.model, c.record_id)
         if obj is None:
             raise NotFound("Record no longer exists")
+        self._check_owner_write(spec, obj)
         if strategy == "server":
             values: dict = {}
         elif strategy == "client":
@@ -570,6 +697,7 @@ class RecordService:
             clean = self._clean(spec, values)
             changed = self._changed(spec, obj, clean)
             if changed:
+                self._check_immutable(spec, changed)
                 base = obj.version
                 self._check_unique(spec, {k: clean[k] for k in changed}, obj)
                 self._apply(obj, {k: clean[k] for k in changed})

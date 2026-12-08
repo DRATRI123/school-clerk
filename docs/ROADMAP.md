@@ -10,7 +10,7 @@ named pieces are missing.
 |---|---|---|---|
 | 2 | Architecture | Partial | Backend, migrations, Docker, Nginx, CI, backups done. Next.js web app done. **Missing:** PWA service worker, Tauri shell |
 | 3 | Multi-tenant SaaS | Done (backend) | Tenants, workspaces, 4 account types, query-level isolation, RBAC, school scoping, plans and limits, audit. **Missing:** per-tenant export/restore tooling |
-| 4 | Offline and sync | Done (engine) | Push/pull, idempotency, tombstones, field-level conflicts, strict entities, resolution API, outbox client with backoff, sync status and history. Sync indicator and conflict-resolution screen done. **Missing:** browser (PWA) offline store |
+| 4 | Offline and sync | Done (engine) | Push/pull, idempotency, tombstones, row-level visibility on pull (own notifications, private reports, school scope), server-assigned certificate and register numbers, field-level conflicts, strict entities, resolution API, outbox client with backoff, sync status and history. Sync indicator and conflict-resolution screen done. **Missing:** browser (PWA) offline store |
 | 5 | Data model | Partial | Tenant, Workspace, School, User, Role/Permission, Employee, ServiceEvent, CustomField, Form, FormSubmission, FormulaDefinition, Template, GeneratedDocument, Audit, RulePack, PensionCase, LeavePolicy, LeaveApplication, LeaveAdjustment, SalaryPack, SalaryRun, SalaryLine. **Missing:** Student, Guardian, Department/Designation/Subject masters, AcademicYear, PayRevision, Nomination |
 | 6 | Employee master | Partial | Personal, employment and financial fields, encrypted Aadhaar/PAN/bank, custom fields. **Missing:** structured qualifications, training, exams, awards (use custom fields until then) |
 | 7 | Form builder | Partial | All 30 field types in the schema; formulas, conditional visibility, validation, dependent dropdowns, repeating tables, layout sections and tabs, role-editable fields. Drag-and-drop builder with undo/redo and live preview done. **Missing:** tabs/multi-section layout editing in the builder, file/photo/signature/QR upload handling |
@@ -134,8 +134,8 @@ Still to do in this phase:
   Reports. **Still to do:** custom (`custom` JSON) fields and computed columns,
   cross-entity joins beyond foreign keys (e.g. employees with their leave totals),
   pivot/cross-tab layout, scheduled reports, report-level permissions beyond
-  owner/shared (sync currently delivers private report definitions to every device
-  of the workspace), and SQL-side aggregation for very large data sets (runs read
+  owner/shared (private definitions are now hidden from other users' devices,
+  pulls and searches), and SQL-side aggregation for very large data sets (runs read
   at most 20,000 rows).
 * **Document management (Part 17) — done (first version).** Uploads through a
   storage-driver abstraction (local disk or any S3-compatible service; `boto3` is

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import Date, DateTime, Numeric, Uuid, inspect
+from sqlalchemy import Date, DateTime, Numeric, Uuid, false, inspect, or_, true
 
 from app.core import crypto
 from app.models import (
@@ -42,6 +44,59 @@ from app.models import (
     WorkflowInstance,
     WorkflowTask,
 )
+from app.school_admin.numbering import number_certificate, number_correspondence
+
+
+@dataclass(frozen=True)
+class RowVisibility:
+    """Row-level read rule, applied by ``RecordService`` on every read path (records API,
+    sync pull and push responses, reports, search, conflicts).
+
+    A row is visible to its owner (``owner_field`` equals the current user), to everyone
+    with the entity's read permission when ``shared_flag`` is true on the row, and to
+    actors holding ``bypass_permission``. ``write_roles`` may also change (not see)
+    rows they can see but do not own; everyone else may only change their own rows."""
+
+    owner_field: str
+    shared_flag: str | None = None
+    bypass_permission: str | None = None
+    # on create the owner is the current user (a client cannot create rows for others)
+    assign_owner: bool = False
+    # only the owner (or these membership roles) may change or delete a visible row
+    owner_writes: bool = False
+    write_roles: frozenset[str] = frozenset()
+
+    def bypass(self, actor) -> bool:
+        return self.bypass_permission is not None and actor.can(self.bypass_permission)
+
+    def clause(self, actor, model):
+        """SQL condition for ``model`` (the mapped class or an alias of it)."""
+        if self.bypass(actor):
+            return true()
+        owner = getattr(model, self.owner_field)
+        mine = owner == actor.user_id if actor.user_id is not None else false()
+        if self.shared_flag:
+            return or_(mine, getattr(model, self.shared_flag).is_(True))
+        return mine
+
+    def allows(self, actor, values) -> bool:
+        """Python check on an ORM object or a serialised snapshot (dict)."""
+        if self.bypass(actor):
+            return True
+        get = values.get if isinstance(values, dict) else lambda f: getattr(values, f, None)
+        if self.shared_flag and get(self.shared_flag) is True:
+            return True
+        owner = get(self.owner_field)
+        return actor.user_id is not None and owner is not None and str(owner) == str(actor.user_id)
+
+    def may_write(self, actor, obj) -> bool:
+        if not self.owner_writes or self.bypass(actor):
+            return True
+        owner = getattr(obj, self.owner_field)
+        if owner is not None and actor.user_id is not None and str(owner) == str(actor.user_id):
+            return True
+        return getattr(actor, "role", None) in self.write_roles
+
 
 SYSTEM_FIELDS = {"id", "tenant_id", "workspace_id", "version", "created_at", "updated_at", "updated_by", "deleted_at"}
 
@@ -74,6 +129,20 @@ class EntitySpec:
     # Field groups that must be unique among the workspace's rows (deleted rows included,
     # matching the database constraint); checked before writing for a clear error.
     unique: tuple[tuple[str, ...], ...] = ()
+    # Row-level read rule on top of the read permission (owner-only / private rows).
+    visibility: RowVisibility | None = None
+    # Rows without school_id are linked to an employee: restrict them by the employee's
+    # school when the member is limited to some schools (service book, leave, salary, pension).
+    employee_scoped: bool = False
+    # school_scoped rows whose school_id is empty are workspace-wide and visible to all.
+    school_optional: bool = False
+    # Fields that never change after creation (serial numbers, owners).
+    immutable: frozenset[str] = frozenset()
+    # Server-assigned numbers (cloud only): called as ``assign_numbers(svc, clean)`` when a
+    # record is created through any path (API or sync push). It overwrites whatever number
+    # the client sent (an offline device only has a provisional one). ``create`` retries
+    # with a fresh number when a concurrent writer took the same one.
+    assign_numbers: Callable[[Any, dict], None] | None = None
 
     def is_locked(self, obj) -> bool:
         return self.locked_when is not None and getattr(obj, self.locked_when[0]) in self.locked_when[1]
@@ -103,10 +172,10 @@ ENTITIES: dict[str, EntitySpec] = {
             strict_fields=frozenset(EMPLOYEE_FINANCIAL),
             school_scoped=True,
         ),
-        EntitySpec("service_event", ServiceEvent, policy="strict"),
+        EntitySpec("service_event", ServiceEvent, policy="strict", employee_scoped=True),
         EntitySpec("custom_field", CustomFieldDefinition),
         EntitySpec("form_definition", FormDefinition),
-        EntitySpec("form_submission", FormSubmission),
+        EntitySpec("form_submission", FormSubmission, school_scoped=True, school_optional=True, employee_scoped=True),
         EntitySpec("formula_definition", FormulaDefinition, policy="strict"),
         EntitySpec("document_template", DocumentTemplate),
         EntitySpec(
@@ -122,6 +191,7 @@ ENTITIES: dict[str, EntitySpec] = {
             policy="strict",
             guarded={f: "pension.verify" for f in ("status", "verified_by", "verified_at")},
             locked_when=("status", frozenset({"verified"})),
+            employee_scoped=True,
         ),
         EntitySpec(
             "leave_policy",
@@ -136,8 +206,9 @@ ENTITIES: dict[str, EntitySpec] = {
             policy="strict",
             guarded={f: "leave.approve" for f in ("status", "decided_by", "decided_at", "service_event_id")},
             locked_when=("status", frozenset({"approved", "rejected", "cancelled"})),
+            employee_scoped=True,
         ),
-        EntitySpec("leave_adjustment", LeaveAdjustment, policy="strict"),
+        EntitySpec("leave_adjustment", LeaveAdjustment, policy="strict", employee_scoped=True),
         # Document management: metadata syncs; file bytes stay in the storage driver.
         EntitySpec("stored_file", StoredFile, policy="strict", delete_permission="file.delete"),
         EntitySpec("document_record", DocumentRecord, delete_permission="file.delete"),
@@ -163,10 +234,31 @@ ENTITIES: dict[str, EntitySpec] = {
             WorkflowInstance,
             policy="strict",
             locked_when=("status", frozenset({"approved", "rejected", "cancelled"})),
+            school_scoped=True,
+            school_optional=True,
         ),
-        EntitySpec("workflow_task", WorkflowTask, policy="strict"),
-        EntitySpec("notification", Notification),
-        EntitySpec("report_definition", ReportDefinition),
+        EntitySpec("workflow_task", WorkflowTask, policy="strict", school_scoped=True, school_optional=True),
+        # A notification belongs to one user; only the engine (internal permission) sees all.
+        EntitySpec(
+            "notification",
+            Notification,
+            visibility=RowVisibility(owner_field="user_id", bypass_permission="workflow.engine"),
+            immutable=frozenset({"user_id"}),
+        ),
+        # Private reports are seen only by their author; shared ones by every report reader,
+        # but changed only by the author or an owner/admin (as the reports API allows).
+        EntitySpec(
+            "report_definition",
+            ReportDefinition,
+            visibility=RowVisibility(
+                owner_field="owner_id",
+                shared_flag="shared",
+                assign_owner=True,
+                owner_writes=True,
+                write_roles=frozenset({"owner", "admin"}),
+            ),
+            immutable=frozenset({"owner_id"}),
+        ),
         # --- school administration
         EntitySpec("academic_year", AcademicYear, school_scoped=True, unique=(("school_id", "label"),)),
         EntitySpec(
@@ -185,6 +277,10 @@ ENTITIES: dict[str, EntitySpec] = {
             locked_when=("status", frozenset({"issued"})),
             school_scoped=True,
             unique=(("school_id", "kind", "academic_year", "serial_number", "copy_number"),),
+            immutable=frozenset(
+                {"school_id", "kind", "academic_year", "serial_number", "copy_number", "certificate_number"}
+            ),
+            assign_numbers=number_certificate,
         ),
         EntitySpec(
             "attendance_day",
@@ -197,6 +293,8 @@ ENTITIES: dict[str, EntitySpec] = {
             Correspondence,
             school_scoped=True,
             unique=(("school_id", "direction", "register_year", "serial_number"),),
+            immutable=frozenset({"school_id", "direction", "register_year", "serial_number"}),
+            assign_numbers=number_correspondence,
         ),
         EntitySpec(
             "salary_pack",
@@ -214,6 +312,8 @@ ENTITIES: dict[str, EntitySpec] = {
                 for f in ("status", "checked_by", "checked_at", "check_note", "locked_by", "locked_at")
             },
             locked_when=("status", frozenset({"checked", "locked"})),
+            school_scoped=True,
+            school_optional=True,
         ),
         EntitySpec(
             "salary_line",
@@ -221,6 +321,7 @@ ENTITIES: dict[str, EntitySpec] = {
             policy="strict",
             guarded={"status": "salary.check"},
             locked_when=("status", frozenset({"frozen"})),
+            employee_scoped=True,
         ),
     ]
 }

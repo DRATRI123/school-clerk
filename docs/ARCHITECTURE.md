@@ -124,6 +124,28 @@ SQLite and PostgreSQL.
 * `change_log.seq` is the pull cursor. Pull returns the latest state of each changed
   record, including tombstones.
 * Each push runs in a savepoint per change, and results are returned only after commit.
+* **Row-level visibility.** Every read path (records API, `RecordService.query/get`,
+  sync pull and push results, conflicts, report runs including joined relations,
+  search) goes through `RecordService.row_filter` / `can_see`, driven by the
+  `EntitySpec`: `school_scoped` (+ `school_optional` for workspace-wide rows),
+  `employee_scoped` (service book, leave, pension, salary lines and form submissions
+  follow the employee's school) and `visibility=RowVisibility(...)` (notifications:
+  only their user; report definitions: author, or everyone when `shared`). Pull skips
+  hidden rows but its cursor is the last change-log row *scanned*, so pages of hidden
+  rows never stall a device; a row the device could read earlier but no longer can
+  (a report made private) arrives as `op: "revoke"` without data. Pushes against
+  hidden rows are rejected as `not_found` without echoing data; `RowVisibility`
+  also makes the owner server-assigned and only owner (or owner/admin role) may change
+  a shared report. `immutable` fields (owners, register numbers) never change after
+  creation.
+* **Server-assigned numbers.** Certificates (LC/BC/CC serial, copy number, number
+  text, academic year) and inward/outward entries (register year, serial) are
+  numbered by `EntitySpec.assign_numbers` (`app/school_admin/numbering.py`) inside
+  `RecordService.create`, for API calls and offline pushes alike; numbers sent by a
+  device are provisional and replaced. The school row is locked (`FOR UPDATE`) before
+  reading the maximum, and a unique clash (SQLite, or any race) rolls back a savepoint
+  and retries with the next number. The push result and the pull return the number,
+  and the device adopts it before pulling.
 
 **Device (`SyncClient`)**
 
@@ -144,7 +166,7 @@ SQLite and PostgreSQL.
 | Passwords | Argon2id, strength rules, lockout after 8 failures (15 min) |
 | Sessions | 30-min JWT access token bound to a server-side session; rotating refresh tokens stored as SHA-256; per-device session list and revocation; logout revokes |
 | MFA | Optional TOTP (RFC 6238), secret stored encrypted |
-| Authorisation | 8 built-in roles, 23 permissions, tenant custom roles; field-level guards (pay fields need `employee.financial.write`, Aadhaar/PAN/bank need `employee.sensitive.write`); school-scoped memberships; maker-checker approval of service entries |
+| Authorisation | 8 built-in roles, 23 permissions, tenant custom roles; field-level guards (pay fields need `employee.financial.write`, Aadhaar/PAN/bank need `employee.sensitive.write`); school-scoped memberships (also applied to employee-linked rows and workflow tasks); row-level visibility (own notifications, private reports) on every read path including sync (§6); maker-checker approval of service entries |
 | Sensitive data | Aadhaar, PAN, bank account encrypted at rest (Fernet, rotatable `MultiFernet` keys) in tables, revision history, conflicts, outbox and document snapshots; masked (`••••1234`) for users without `employee.sensitive.read` |
 | Input | Pydantic validation, unknown-field rejection, ORM-only SQL, sandboxed autoescaped Jinja2 for HTML templates, storage key validation, upload size limits |
 | Transport | Nginx TLS 1.2/1.3, HSTS; security headers and `no-store` on API responses |
