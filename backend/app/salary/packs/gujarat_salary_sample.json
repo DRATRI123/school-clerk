@@ -93,6 +93,13 @@
    "min_months_service": 6,
    "reference": "VERIFY: annual increment date and the six-month qualifying rule"
   },
+  "pay_fixation": {
+   "notional_increments": 1,
+   "placement": "equal_or_next_higher",
+   "at_top_of_level": "use_top",
+   "reference": "VERIFY: pay fixation on promotion under the Gujarat 7th pay rules (one notional increment in the present level, then the equal or next higher cell in the promotion level)",
+   "note": "Option of fixation from the date of the next increment is not modelled; record it in the service book remarks."
+  },
   "city_classes": [
    "X",
    "Y",
@@ -298,7 +305,8 @@
     "label_en": "House rent allowance",
     "label_gu": "ઘરભાડું ભથ્થું",
     "short_gu": "ઘ.ભા.",
-    "reference": "VERIFY"
+    "reference": "VERIFY",
+    "note": "VERIFY: if a GR prescribes a minimum or a ceiling for HRA, set min_amount / max_amount (₹ per month); they apply after rounding."
    },
    {
     "key": "medical",

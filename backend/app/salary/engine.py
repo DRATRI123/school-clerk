@@ -223,6 +223,91 @@ def propose_increment(pack: SalaryPackDefinition, emp: dict, on: dt.date) -> Inc
     return p
 
 
+@dataclass
+class FixationProposal:
+    ok: bool
+    reason: str | None = None
+    level_before: str | None = None
+    cell_before: int | None = None
+    pay_before: Decimal | None = None
+    notional_cell: int | None = None
+    notional_pay: Decimal | None = None
+    level_after: str | None = None
+    cell_after: int | None = None
+    pay_after: Decimal | None = None
+    steps: list = field(default_factory=list)
+
+    def as_dict(self) -> dict:
+        return {
+            "ok": self.ok,
+            "reason": self.reason,
+            "level_before": self.level_before,
+            "cell_before": self.cell_before,
+            "pay_before": fmt(self.pay_before),
+            "notional_cell": self.notional_cell,
+            "notional_pay": fmt(self.notional_pay),
+            "level_after": self.level_after,
+            "cell_after": self.cell_after,
+            "pay_after": fmt(self.pay_after),
+            "steps": self.steps,
+        }
+
+
+def propose_fixation(pack: SalaryPackDefinition, emp: dict, new_level: str | None) -> FixationProposal:
+    """Pay on promotion per the pack's ``pay_fixation`` rule (see PayFixationConfig)."""
+    rule = pack.pay_fixation
+    basic = dec(emp.get("basic_pay"))
+    cur = pack.pay_matrix.level(emp.get("pay_level"))
+    new = pack.pay_matrix.level(new_level)
+    p = FixationProposal(False, level_before=emp.get("pay_level"), pay_before=basic, level_after=new_level)
+    if cur is None:
+        p.reason = "no_pay_level"
+        return p
+    if new is None:
+        p.reason = "unknown_new_level"
+        return p
+    if normalize_level(cur.key) == normalize_level(new.key):
+        p.reason = "same_level"
+        return p
+    if basic is None:
+        p.reason = "no_basic_pay"
+        return p
+    cell = find_cell(pack, cur.key, basic)
+    if cell is None:
+        p.reason = "basic_not_in_matrix"
+        return p
+    p.level_before, p.level_after, p.cell_before = cur.key, new.key, cell
+    p.steps.append({"step": "current", "level": cur.key, "cell": cell, "pay": fmt(basic)})
+    target = cell + rule.notional_increments
+    if target > len(cur.cells):
+        if rule.at_top_of_level == "refuse":
+            p.reason = "top_of_level"
+            return p
+        target = len(cur.cells)
+    p.notional_cell, p.notional_pay = target, cur.cells[target - 1]
+    p.steps.append(
+        {
+            "step": "notional_increment",
+            "increments": rule.notional_increments,
+            "level": cur.key,
+            "cell": target,
+            "pay": fmt(p.notional_pay),
+        }
+    )
+    for i, c in enumerate(new.cells, start=1):
+        if c > p.notional_pay or (rule.placement == "equal_or_next_higher" and c == p.notional_pay):
+            p.cell_after, p.pay_after = i, c
+            break
+    if p.pay_after is None:
+        p.reason = "beyond_new_level"
+        return p
+    p.steps.append(
+        {"step": "placement", "rule": rule.placement, "level": new.key, "cell": p.cell_after, "pay": fmt(p.pay_after)}
+    )
+    p.ok = True
+    return p
+
+
 def _date(v) -> dt.date | None:
     if isinstance(v, dt.date):
         return v

@@ -4,11 +4,13 @@ A salary pack is pure configuration (approved before use, frozen once approved):
 
     pay_matrix   levels × cells (7th CPC style), used to place pay and for increments
     increment    the annual increment date and eligibility
+    pay_fixation the pay fixation rule on promotion (notional increments, placement)
     parameters   fixed values from the GRs (DA %, HRA % by city class, PT slab, ...)
     inputs       per-employee monthly values (LWP days, arrears, TDS entered by hand)
     rules        named intermediate formulas (paid days, pay for DA, ...)
     heads        allowance / deduction / employer-contribution heads, each a formula
-                 with its own rounding policy; ``manual`` heads take an entered value
+                 with its own rounding policy and optional min/max (after rounding);
+                 ``manual`` heads take an entered value
 
 It is compiled to a :class:`FormDefinitionSchema` so the existing form engine does
 dependency ordering, cycle detection, Decimal arithmetic and the calculation trace.
@@ -126,12 +128,39 @@ class Head(_Item):
     overridable: bool = True
     short_gu: str | None = Field(None, max_length=40)  # register column heading
     short_en: str | None = Field(None, max_length=40)
+    # Optional floor / ceiling (₹ per month), applied after rounding. The floor applies only
+    # when the rounded amount is above zero (a head that does not apply stays nil).
+    min_amount: Decimal | None = Field(None, ge=0)
+    max_amount: Decimal | None = Field(None, ge=0)
 
     @model_validator(mode="after")
     def _formula_or_manual(self):
         if not self.formula and not self.manual:
             raise ValueError(f"head '{self.key}' needs a formula or must be manual")
+        if self.min_amount is not None and self.max_amount is not None and self.min_amount > self.max_amount:
+            raise ValueError(f"head '{self.key}': min_amount is above max_amount")
         return self
+
+    def wrap(self, expr: str) -> str:
+        """Rounding, then the ceiling, then the floor."""
+        out = self.rounding.wrap(expr)
+        if self.max_amount is not None:
+            out = f"MIN({out}, {_num(self.max_amount)})"
+        if self.min_amount is not None:
+            out = f"IF(({out}) > 0, MAX({out}, {_num(self.min_amount)}), {out})"
+        return out
+
+    def caps_label(self) -> str | None:
+        parts = []
+        if self.min_amount is not None:
+            parts.append(f"min {_num(self.min_amount)}")
+        if self.max_amount is not None:
+            parts.append(f"max {_num(self.max_amount)}")
+        return ", ".join(parts) or None
+
+
+def _num(d: Decimal) -> str:
+    return format(d.normalize(), "f")
 
 
 class MatrixLevel(BaseModel):
@@ -168,6 +197,20 @@ class IncrementConfig(BaseModel):
     reference: str | None = Field(None, max_length=300)
 
 
+class PayFixationConfig(BaseModel):
+    """Pay fixation on promotion, as data. The helper moves the pay ``notional_increments``
+    cells up in the current level, then places it in the promotion level: the first cell
+    equal to or higher than that pay (``equal_or_next_higher``) or strictly higher
+    (``next_higher``). Below the entry pay of the new level, the entry pay is used."""
+
+    notional_increments: int = Field(1, ge=0, le=5)
+    placement: str = Field("equal_or_next_higher", pattern="^(equal_or_next_higher|next_higher)$")
+    # at the top of the current level: use the top cell as the notional pay, or refuse
+    at_top_of_level: str = Field("use_top", pattern="^(use_top|refuse)$")
+    reference: str | None = Field(None, max_length=300)
+    note: str | None = Field(None, max_length=1000)
+
+
 class SalaryPackDefinition(BaseModel):
     description_en: str | None = None
     description_gu: str | None = None
@@ -176,6 +219,7 @@ class SalaryPackDefinition(BaseModel):
     references: list[Reference] = Field(default_factory=list)
     pay_matrix: PayMatrix = Field(default_factory=PayMatrix)
     increment: IncrementConfig = Field(default_factory=IncrementConfig)
+    pay_fixation: PayFixationConfig = Field(default_factory=PayFixationConfig)
     city_classes: list[str] = Field(default_factory=lambda: ["X", "Y", "Z"])
     default_city_class: str = "Z"
     lwp_leave_types: list[str] = Field(default_factory=lambda: ["eol"])
@@ -272,7 +316,7 @@ def to_form(pack: SalaryPackDefinition, overrides: dict | None = None) -> FormDe
                 type=FieldType.CURRENCY,
                 label_en=h.label_en,
                 label_gu=h.label_gu,
-                formula=h.rounding.wrap(expr),
+                formula=h.wrap(expr),
             )
         )
     keys = {k: [h.key for h in pack.heads_of(k)] for k in HEAD_KINDS}

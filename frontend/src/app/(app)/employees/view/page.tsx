@@ -11,7 +11,7 @@ import { ServiceEventAttachments } from "@/components/files";
 import { errorText, useToast } from "@/components/providers";
 import { useWorkflowRecords, WorkflowStatus } from "@/components/workflow-status";
 import { Badge, Button, Card, CardHeader, Dialog, Empty, Field, Input, PageHeader, Select, Spinner, Tabs, Textarea } from "@/components/ui";
-import { api } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { EMPLOYEE_SECTIONS, SERVICE_EVENT_TYPES, fmtDate, fmtMoney } from "@/lib/employee-fields";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
@@ -48,12 +48,155 @@ function Profile({ emp }: { emp: any }) {
   );
 }
 
+type FixationPreview = {
+  ok: boolean;
+  reason: string | null;
+  level_before: string | null;
+  pay_before: string | null;
+  notional_pay: string | null;
+  level_after: string | null;
+  cell_after: number | null;
+  pay_after: string | null;
+  levels: string[];
+  notice_en: string;
+  notice_gu: string;
+};
+
+function FixationDialog({ emp, onClose }: { emp: any; onClose: () => void }) {
+  const { t, lang } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [f, setF] = useState({ new_level: "", effective_date: "", event_type: "promotion", order_number: "" });
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const ready = !!(f.new_level && f.effective_date);
+  const body = { employee_id: emp.id, new_level: f.new_level, effective_date: f.effective_date };
+  const preview = useQuery<FixationPreview>({
+    queryKey: ["fixation-preview", emp.id, f.new_level, f.effective_date],
+    queryFn: () => api("/salary/fixation/preview", { method: "POST", body }),
+    enabled: ready,
+    retry: false,
+  });
+  const levels = useQuery<FixationPreview>({
+    queryKey: ["fixation-levels", emp.id],
+    queryFn: () => api("/salary/fixation/preview", { method: "POST", body: { employee_id: emp.id, new_level: emp.pay_level || "1", effective_date: new Date().toISOString().slice(0, 10) } }),
+    retry: false,
+  });
+  const create = useMutation({
+    mutationFn: () => api("/salary/fixation", { method: "POST", body: { ...body, event_type: f.event_type, order_number: f.order_number || null } }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["service-book", emp.id] });
+      toast(t("saved"));
+      onClose();
+    },
+    onError: (e) => toast(errorText(e), "danger"),
+  });
+  const pv = preview.data;
+  return (
+    <Dialog open onClose={onClose} title={t("payFixation")}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t("newLevel")}>
+          <Select value={f.new_level} onChange={set("new_level")} data-testid="fixation-level">
+            <option value="">—</option>
+            {(levels.data?.levels ?? []).map((l) => (
+              <option key={l} value={l}>
+                {l}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={lang === "gu" ? "અમલ તારીખ" : "Effective date"}>
+          <Input type="date" value={f.effective_date} onChange={set("effective_date")} />
+        </Field>
+        <Field label={lang === "gu" ? "પ્રકાર" : "Type"}>
+          <Select value={f.event_type} onChange={set("event_type")}>
+            {SERVICE_EVENT_TYPES.filter((x) => x.value === "promotion" || x.value === "pay_fixation").map((x) => (
+              <option key={x.value} value={x.value}>
+                {lang === "gu" ? x.gu : x.en}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={lang === "gu" ? "હુકમ નંબર" : "Order number"}>
+          <Input value={f.order_number} onChange={set("order_number")} />
+        </Field>
+        {preview.error && <div className="text-sm text-danger sm:col-span-2">{errorText(preview.error)}</div>}
+        {pv && (
+          <div className="sm:col-span-2 flex flex-col gap-2 text-sm">
+            {pv.ok ? (
+              <dl className="grid grid-cols-2 gap-2">
+                <dt className="text-muted">{t("payBefore")}</dt>
+                <dd className="tabular">
+                  L{pv.level_before} · ₹ {fmtMoney(pv.pay_before)}
+                </dd>
+                <dt className="text-muted">{t("notionalPay")}</dt>
+                <dd className="tabular">₹ {fmtMoney(pv.notional_pay)}</dd>
+                <dt className="text-muted">{t("payAfter")}</dt>
+                <dd className="font-semibold tabular">
+                  L{pv.level_after} · ₹ {fmtMoney(pv.pay_after)}
+                </dd>
+              </dl>
+            ) : (
+              <Badge tone="warning">{pv.reason}</Badge>
+            )}
+            <p className="text-xs text-muted">{lang === "gu" ? pv.notice_gu : pv.notice_en}</p>
+          </div>
+        )}
+        <div className="flex gap-2 sm:col-span-2">
+          <Button onClick={() => create.mutate()} disabled={!pv?.ok || create.isPending} data-testid="create-fixation">
+            {t("enterInServiceBook")}
+          </Button>
+          <Button variant="secondary" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+const PAY_EVENTS = ["increment", "promotion", "pay_fixation"];
+
+function ApplyToMaster({ ev, emp }: { ev: any; emp: any }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const apply = useMutation({
+    mutationFn: async () => {
+      if (!confirm(t("applyToMasterConfirm"))) return null;
+      const url = `/salary/service-events/${ev.id}/apply-to-master`;
+      try {
+        return await api(url, { method: "POST", body: { expected_employee_version: emp.version } });
+      } catch (e) {
+        if (e instanceof ApiError && e.code === "pay_changed") {
+          const reason = prompt(t("payChangedConfirm"));
+          if (!reason || reason.trim().length < 5) return null;
+          return api(url, { method: "POST", body: { expected_employee_version: emp.version, confirm_mismatch: true, reason: reason.trim() } });
+        }
+        throw e;
+      }
+    },
+    onSuccess: (r) => {
+      if (!r) return;
+      qc.invalidateQueries({ queryKey: ["service-book", emp.id] });
+      qc.invalidateQueries({ queryKey: ["employee", emp.id] });
+      toast(t("saved"));
+    },
+    onError: (e) => toast(errorText(e), "danger"),
+  });
+  return (
+    <Button size="sm" variant="ghost" onClick={() => apply.mutate()} disabled={apply.isPending} data-testid="apply-to-master">
+      <IndianRupee size={14} /> {t("applyToMaster")}
+    </Button>
+  );
+}
+
 function ServiceBook({ emp }: { emp: any }) {
   const { t, lang } = useI18n();
   const { can, session, workspace } = useSession();
   const toast = useToast();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [fixOpen, setFixOpen] = useState(false);
   const book = useQuery({ queryKey: ["service-book", emp.id], queryFn: () => api(`/data/employees/${emp.id}/service-book`) });
   const wf = useWorkflowRecords("service_event");
   const form = useForm<Record<string, string>>({ defaultValues: { event_type: "increment" } });
@@ -104,11 +247,18 @@ function ServiceBook({ emp }: { emp: any }) {
       <CardHeader
         title={t("serviceBook")}
         actions={
-          can("service.write") && (
-            <Button size="sm" onClick={() => setOpen(true)}>
-              <Plus size={14} /> {t("addEvent")}
-            </Button>
-          )
+          <div className="flex gap-2">
+            {can("salary.write") && can("service.write") && (
+              <Button size="sm" variant="secondary" onClick={() => setFixOpen(true)} data-testid="open-fixation">
+                <IndianRupee size={14} /> {t("payFixation")}
+              </Button>
+            )}
+            {can("service.write") && (
+              <Button size="sm" onClick={() => setOpen(true)}>
+                <Plus size={14} /> {t("addEvent")}
+              </Button>
+            )}
+          </div>
         }
       />
       {book.isLoading ? (
@@ -136,6 +286,13 @@ function ServiceBook({ emp }: { emp: any }) {
                     <CheckCircle2 size={14} /> {t("approve")}
                   </Button>
                 )}
+                {ev.status === "approved" && PAY_EVENTS.includes(ev.event_type) && ev.details?.pay_after && (
+                  ev.details?.applied_to_master ? (
+                    <Badge tone="info">{t("appliedToMaster")}</Badge>
+                  ) : (
+                    can("employee.financial.write") && <ApplyToMaster ev={ev} emp={emp} />
+                  )
+                )}
               </div>
               <div className="mt-1 text-sm text-muted">
                 {[ev.order_number && `${lang === "gu" ? "હુકમ" : "Order"}: ${ev.order_number}`, ev.order_date && fmtDate(ev.order_date), ev.issuing_authority]
@@ -149,6 +306,7 @@ function ServiceBook({ emp }: { emp: any }) {
           ))}
         </ol>
       )}
+      {fixOpen && <FixationDialog emp={emp} onClose={() => setFixOpen(false)} />}
       <Dialog open={open} onClose={() => setOpen(false)} title={t("addEvent")}>
         <form onSubmit={form.handleSubmit((v) => add.mutate(v))} className="grid gap-4 sm:grid-cols-2">
           <Field label={lang === "gu" ? "પ્રકાર" : "Type"}>
@@ -270,6 +428,13 @@ function EmployeeView() {
               <Link href={`/salary/employee/?id=${id}`}>
                 <Button variant="secondary">
                   <IndianRupee size={14} /> {t("annualStatement")}
+                </Button>
+              </Link>
+            )}
+            {can("salary.read") && (
+              <Link href={`/salary/tax/?id=${id}`}>
+                <Button variant="secondary">
+                  <IndianRupee size={14} /> {t("incomeTax")}
                 </Button>
               </Link>
             )}

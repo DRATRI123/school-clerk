@@ -179,7 +179,15 @@ def approve_service_event(
     dctx = gate.direct_decision(ctx, "service_event", record_id, "approve", bypass_workflow)
     obj = approve_service_event_action(dctx, record_id)
     ctx.commit()
-    return ctx.records.to_dict("service_event", obj)
+    data = ctx.records.to_dict("service_event", obj)
+    # Pay changes are never posted to the employee master here; offer the explicit, audited action.
+    if obj.event_type in ("increment", "promotion", "pay_fixation") and (obj.details or {}).get("pay_after"):
+        data["apply_to_master"] = {
+            "available": not (obj.details or {}).get("applied_to_master"),
+            "path": f"/salary/service-events/{obj.id}/apply-to-master",
+            "permission": "employee.financial.write",
+        }
+    return data
 
 
 @router.get("/employees/{record_id}/service-book")

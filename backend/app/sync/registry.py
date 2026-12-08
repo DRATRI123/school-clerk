@@ -38,6 +38,8 @@ from app.models import (
     StoredFile,
     Student,
     StudentCertificate,
+    TaxDeclaration,
+    TaxPack,
     WorkflowDefinition,
     WorkflowInstance,
     WorkflowTask,
@@ -222,6 +224,21 @@ ENTITIES: dict[str, EntitySpec] = {
             guarded={"status": "salary.check"},
             locked_when=("status", frozenset({"frozen"})),
         ),
+        EntitySpec(
+            "tax_pack",
+            TaxPack,
+            policy="strict",
+            guarded={f: "salary.tax.manage" for f in ("status", "approved_by", "approved_at", "approval_note")},
+            locked_when=("status", frozenset({"approved", "retired"})),
+        ),
+        EntitySpec(
+            "tax_declaration",
+            TaxDeclaration,
+            policy="strict",
+            guarded={f: "salary.check" for f in ("status", "verified_by", "verified_at")},
+            locked_when=("status", frozenset({"verified"})),
+            unique=(("employee_id", "fy"),),
+        ),
     ]
 }
 
@@ -256,6 +273,8 @@ ENTITY_PERMISSIONS = {
     "salary_pack": ("salary.read", "salary.rules.manage"),
     "salary_run": ("salary.read", "salary.write"),
     "salary_line": ("salary.read", "salary.write"),
+    "tax_pack": ("salary.read", "salary.tax.manage"),
+    "tax_declaration": ("salary.read", "salary.write"),
 }
 
 MODEL_SPECS = {s.model: s for s in ENTITIES.values()}

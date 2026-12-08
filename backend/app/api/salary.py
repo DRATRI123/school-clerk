@@ -1,5 +1,7 @@
 """Salary (Part 13): salary packs, monthly runs with maker-checker and locking, arrears,
-register / pay bill / pay slip / annual statement, XLSX export, and the increment helper.
+register / pay bill / pay slip / annual statement, XLSX export, the increment and pay
+fixation helpers, posting approved pay changes to the employee master, and bank advice.
+Income tax (TDS estimate) is in ``salary_tax.py``.
 
 Pay rules (pay matrix, rates, slabs, rounding) are data in an approved, versioned salary
 pack. A run is prepared (draft), checked by a second person (checked) and locked; checked
@@ -9,7 +11,9 @@ made through an arrear run.
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import io
 import json
 import uuid
 from decimal import Decimal
@@ -20,6 +24,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import or_, select
 
+from app.core import crypto
 from app.core.db import utcnow
 from app.documents.formatting import rupees_in_words
 from app.documents.xlsx_renderer import render_xlsx
@@ -39,6 +44,7 @@ from app.salary.engine import (
     month_bounds,
     overlap_days,
     pay_context,
+    propose_fixation,
     propose_increment,
     run_context,
     totals_from_heads,
@@ -105,6 +111,7 @@ def _heads_view(pack: SalaryPackDefinition) -> list[dict]:
             "manual": h.manual,
             "overridable": h.overridable,
             "rounding": h.rounding.label(),
+            "caps": h.caps_label(),
         }
         for h in pack.heads
     ]
@@ -1272,3 +1279,256 @@ def create_increments(body: IncrementIn, ctx: WorkspaceContext = Depends(workspa
     svc.audit("salary.increments", None, None, {"date": on.isoformat(), "created": len(created)})
     ctx.commit()
     return {"date": on.isoformat(), "created": created, "skipped": skipped, **_notice()}
+
+
+# ========================================================== pay fixation
+class FixationPreviewIn(BaseModel):
+    employee_id: uuid.UUID
+    new_level: str = Field(min_length=1, max_length=20)
+    effective_date: dt.date
+
+
+class FixationIn(FixationPreviewIn):
+    event_type: str = Field("promotion", pattern="^(promotion|pay_fixation)$")
+    order_number: str | None = Field(None, max_length=100)
+    order_date: dt.date | None = None
+    issuing_authority: str | None = Field(None, max_length=200)
+    remarks: str | None = Field(None, max_length=1000)
+
+
+def _fixation(ctx, body: FixationPreviewIn):
+    p = _approved_pack(ctx, None, body.effective_date)
+    pack = SalaryPackDefinition.model_validate(p.definition)
+    emp = ctx.records.get("employee", body.employee_id)
+    prop = propose_fixation(pack, ctx.records.to_dict("employee", emp), body.new_level)
+    return p, pack, emp, prop
+
+
+@router.post("/fixation/preview")
+def fixation_preview(body: FixationPreviewIn, ctx: WorkspaceContext = Depends(workspace_context)):
+    """Pay on promotion per the pack's fixation rule. Nothing is stored."""
+    ctx.require("salary.read")
+    p, pack, _, prop = _fixation(ctx, body)
+    return prop.as_dict() | {
+        "rule": pack.pay_fixation.model_dump(mode="json"),
+        "pack": {"id": str(p.id), "name_en": p.name_en, "name_gu": p.name_gu, "version": p.pack_version},
+        "levels": [lv.key for lv in pack.pay_matrix.levels],
+        **_notice(),
+    }
+
+
+@router.post("/fixation", status_code=201)
+def create_fixation(body: FixationIn, ctx: WorkspaceContext = Depends(workspace_context)):
+    """Enter the fixation in the service book as a SUBMITTED promotion / pay-fixation entry.
+    It still needs approval in the service book; the employee master is not changed."""
+    ctx.require("salary.write")
+    svc = ctx.records
+    p, pack, emp, prop = _fixation(ctx, body)
+    if not prop.ok:
+        raise ServiceError(
+            "Pay cannot be fixed with the pack's rule", code="fixation_not_possible", details={"reason": prop.reason}
+        )
+    dup = ctx.db.scalars(
+        select(ServiceEvent).where(
+            ServiceEvent.deleted_at.is_(None),
+            ServiceEvent.employee_id == emp.id,
+            ServiceEvent.event_type == body.event_type,
+            ServiceEvent.effective_date == body.effective_date,
+            ServiceEvent.status != "cancelled",
+        )
+    ).first()
+    if dup is not None:
+        raise ServiceError(
+            "This entry is already in the service book", code="duplicate_event", details={"id": str(dup.id)}
+        )
+    rule = pack.pay_fixation
+    ev = svc.create(
+        "service_event",
+        {
+            "employee_id": str(emp.id),
+            "event_type": body.event_type,
+            "effective_date": body.effective_date.isoformat(),
+            "order_number": body.order_number,
+            "order_date": body.order_date.isoformat() if body.order_date else None,
+            "issuing_authority": body.issuing_authority,
+            "remarks": body.remarks
+            or f"Pay fixed on promotion: level {prop.level_before} ₹{fmt(prop.pay_before)} → "
+            f"level {prop.level_after} ₹{fmt(prop.pay_after)}",
+            "details": {
+                "pay_before": fmt(prop.pay_before),
+                "pay_after": fmt(prop.pay_after),
+                "pay_level_before": prop.level_before,
+                "pay_level": prop.level_after,
+                "cell_before": prop.cell_before,
+                "notional_cell": prop.notional_cell,
+                "notional_pay": fmt(prop.notional_pay),
+                "cell_after": prop.cell_after,
+                "rule": rule.model_dump(mode="json"),
+                "steps": prop.steps,
+                "salary_pack_id": str(p.id),
+                "salary_pack_version": p.pack_version,
+            },
+            "entered_by": str(ctx.user.id),
+            "status": "submitted",
+        },
+    )
+    svc.audit("salary.pay_fixation", "service_event", ev.id, {"employee_id": str(emp.id), **prop.as_dict()})
+    ctx.commit()
+    return svc.to_dict("service_event", ev) | _notice()
+
+
+# ====================================================== apply to master
+PAY_EVENT_TYPES = ("increment", "promotion", "pay_fixation")
+
+
+class ApplyMasterIn(BaseModel):
+    expected_employee_version: int | None = None
+    # the master's basic pay differs from the entry's pay_before: apply anyway, with a reason
+    confirm_mismatch: bool = False
+    reason: str | None = Field(None, max_length=1000)
+
+
+@router.post("/service-events/{event_id}/apply-to-master")
+def apply_to_master(event_id: uuid.UUID, body: ApplyMasterIn, ctx: WorkspaceContext = Depends(workspace_context)):
+    """Post an APPROVED increment / promotion / pay-fixation entry's pay to the employee
+    master (basic pay and pay level). Explicit, once per entry, and audited."""
+    ctx.require("employee.financial.write")
+    svc = ctx.records
+    ev = svc.get("service_event", event_id)
+    if ev.event_type not in PAY_EVENT_TYPES:
+        raise ServiceError("Only increment, promotion and pay fixation entries change pay", code="not_pay_event")
+    if ev.status != "approved":
+        raise Forbidden("Only an approved service book entry can be applied to the employee master")
+    d = dict(ev.details or {})
+    if d.get("applied_to_master"):
+        raise ServiceError("This entry has already been applied to the employee master", code="already_applied")
+    pay_after = dec(d.get("pay_after"))
+    if pay_after is None or pay_after <= 0:
+        raise ServiceError("The entry has no new pay (pay_after)", code="no_pay_after")
+    emp = svc.get("employee", ev.employee_id)
+    before, level_before = emp.basic_pay, emp.pay_level
+    expected = dec(d.get("pay_before"))
+    mismatch = expected is not None and before is not None and before != expected
+    if mismatch:
+        if not body.confirm_mismatch:
+            raise ServiceError(
+                "The employee's basic pay is no longer the pay before this entry",
+                code="pay_changed",
+                details={"basic_pay": fmt(before), "pay_before": fmt(expected)},
+            )
+        if not body.reason or len(body.reason.strip()) < 5:
+            raise ServiceError("Give a reason for applying despite the difference", code="reason_required")
+    fields = {"basic_pay": fmt(pay_after)}
+    if d.get("pay_level"):
+        fields["pay_level"] = str(d["pay_level"])
+    emp = svc.update("employee", emp.id, fields, expected_version=body.expected_employee_version)
+    applied = {
+        "by": str(ctx.user.id),
+        "at": utcnow().isoformat(),
+        "employee_version": emp.version,
+        "basic_pay_before": fmt(before),
+        "pay_level_before": level_before,
+        "reason": body.reason,
+    }
+    ev = svc.update("service_event", ev.id, {"details": {**d, "applied_to_master": applied}})
+    svc.audit(
+        "employee.apply_service_event",
+        "employee",
+        emp.id,
+        {"service_event_id": str(ev.id), "event_type": ev.event_type, **fields, **applied, "mismatch": mismatch},
+    )
+    ctx.commit()
+    return {"employee": svc.to_dict("employee", emp), "service_event": svc.to_dict("service_event", ev)}
+
+
+# ========================================================== bank advice
+ADVICE_TITLE_EN = "Bank advice — generic listing (not a bank upload file format)"
+ADVICE_TITLE_GU = "બેંક એડવાઇસ — સામાન્ય યાદી (બેંક અપલોડ ફાઇલ ફોર્મેટ નથી)"
+
+
+def bank_advice_data(ctx, run: SalaryRun) -> dict:
+    sens = ctx.actor.can("employee.sensitive.read")
+    rows, total, missing = [], ZERO, 0
+    for i, ln in enumerate(_lines(ctx, run), start=1):
+        e = ctx.db.get(Employee, ln.employee_id)
+        net = dec(((ln.computed or {}).get("totals") or {}).get("net")) or ZERO
+        account = e.bank_account_number if e is not None else None
+        problems = [k for k, v in (("account", account), ("ifsc", e.bank_ifsc if e else None)) if not v]
+        if problems:
+            missing += 1
+        total += net
+        rows.append(
+            {
+                "sr": i,
+                "employee_id": str(ln.employee_id),
+                "employee_code": e.employee_code if e else None,
+                "name_en": e.name_en if e else None,
+                "name_gu": e.name_gu if e else None,
+                "bank_name": e.bank_name if e else None,
+                "ifsc": e.bank_ifsc if e else None,
+                "account": crypto.mask(account) if sens and account else None,
+                "net": fmt(net),
+                "missing": problems,
+            }
+        )
+    return {
+        "run": ctx.records.to_dict("salary_run", run),
+        "title_en": ADVICE_TITLE_EN,
+        "title_gu": ADVICE_TITLE_GU,
+        "accounts_shown": sens,
+        "rows": rows,
+        "total": fmt(total),
+        "rows_missing_bank_details": missing,
+        **_notice(),
+    }
+
+
+@router.get("/runs/{run_id}/bank-advice")
+def bank_advice(
+    run_id: uuid.UUID,
+    format: str = Query("json", pattern="^(json|xlsx|csv)$"),
+    lang: str = Query("gu", pattern="^(gu|en)$"),
+    ctx: WorkspaceContext = Depends(workspace_context),
+):
+    """Net pay per employee with bank and IFSC, for a LOCKED run. Account numbers are shown
+    masked, and only to users who may see employees' sensitive fields."""
+    run = ctx.records.get("salary_run", run_id)
+    if run.status != "locked":
+        raise Forbidden("A bank advice is prepared only from a locked salary run", code="not_locked")
+    data = bank_advice_data(ctx, run)
+    ctx.records.audit("salary_run.bank_advice", "salary_run", run.id, {"format": format, "rows": len(data["rows"])})
+    ctx.commit()
+    if format == "json":
+        return data
+    cols = [
+        {"key": "sr", "label_en": "Sr.", "label_gu": "ક્રમ", "type": "number"},
+        {"key": "employee_code", "label_en": "Code", "label_gu": "કર્મચારી નં."},
+        {"key": "name", "label_en": "Name", "label_gu": "નામ"},
+        {"key": "bank_name", "label_en": "Bank", "label_gu": "બેંક"},
+        {"key": "ifsc", "label_en": "IFSC", "label_gu": "IFSC"},
+        {"key": "account", "label_en": "Account (masked)", "label_gu": "ખાતા નં. (છુપાવેલ)"},
+        {"key": "net", "label_en": "Net pay", "label_gu": "ચોખ્ખો પગાર", "type": "currency"},
+    ]
+    rows = [r | {"name": (r["name_gu"] if lang == "gu" else None) or r["name_en"]} for r in data["rows"]]
+    stem = f"bank-advice-{run.year}-{run.month:02d}"
+    if format == "csv":
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow([data["title_gu"] if lang == "gu" else data["title_en"]])
+        w.writerow([(c["label_gu"] if lang == "gu" else c["label_en"]) for c in cols])
+        for r in rows:
+            w.writerow(["" if r.get(c["key"]) is None else r[c["key"]] for c in cols])
+        w.writerow(["", "", "કુલ / Total" if lang == "gu" else "Total", "", "", "", data["total"]])
+        return Response(
+            content="﻿" + buf.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{stem}.csv"'},
+        )
+    month = f"{MONTHS_GU[run.month - 1]} {run.year}" if lang == "gu" else f"{dt.date(run.year, run.month, 1):%B %Y}"
+    title = f"{data['title_gu'] if lang == 'gu' else data['title_en']} — {month}"
+    content = render_xlsx(cols, rows, title=title, lang=lang, totals=["net"], sheet_name="Bank advice")
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{stem}.xlsx"'},
+    )
