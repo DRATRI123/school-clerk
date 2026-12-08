@@ -1,11 +1,13 @@
-"""School administration: students, academic years, certificates, attendance, inward/outward."""
+"""School administration: students, academic years, enrolment history and promotion, certificates,
+attendance, inward/outward, stock, library, grant and inspection registers."""
 
 from __future__ import annotations
 
 import datetime as dt
 import uuid
+from decimal import Decimal
 
-from sqlalchemy import Boolean, Date, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Date, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.crypto import EncryptedString
@@ -147,3 +149,180 @@ class Correspondence(Syncable, Base):
     mode: Mapped[str | None] = mapped_column(String(30))  # post, hand, email, ...
     remarks: Mapped[str | None] = mapped_column(Text)
     attachment_file_ids: Mapped[list] = mapped_column(default=list)
+
+
+class StudentEnrolment(Syncable, Base):
+    """Class membership of a student in one academic year (history for the registers).
+
+    ``result`` is the year-end outcome: promoted, detained, left, passed (completed the
+    school's last standard), or empty while the year is running."""
+
+    __tablename__ = "student_enrolments"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "school_id", "student_id", "academic_year", name="uq_student_enrolment"),
+    )
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("students.id"), index=True)
+    academic_year: Mapped[str] = mapped_column(String(20), index=True)
+    standard: Mapped[str] = mapped_column(String(20))
+    division: Mapped[str] = mapped_column(String(10), default="")
+    roll_number: Mapped[int | None]
+    result: Mapped[str | None] = mapped_column(String(20))
+    promotion_batch_id: Mapped[uuid.UUID | None]
+    remarks: Mapped[str | None] = mapped_column(Text)
+
+
+class PromotionBatch(Syncable, Base):
+    """One year-end promotion of a standard/division, applied in a single audited step."""
+
+    __tablename__ = "promotion_batches"
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    from_year: Mapped[str] = mapped_column(String(20))
+    to_year: Mapped[str] = mapped_column(String(20))
+    standard: Mapped[str] = mapped_column(String(20))
+    division: Mapped[str] = mapped_column(String(10), default="")
+    to_standard: Mapped[str | None] = mapped_column(String(20))
+    to_division: Mapped[str] = mapped_column(String(10), default="")
+    counts: Mapped[dict] = mapped_column(default=dict)  # result -> number of students
+    status: Mapped[str] = mapped_column(String(20), default="applied")
+    applied_by: Mapped[uuid.UUID | None]
+    applied_on: Mapped[dt.date | None] = mapped_column(Date)
+
+
+# ------------------------------------------------------------------ stock register
+class StockItem(Syncable, Base):
+    """An article in the dead-stock (furniture, equipment) or consumable stock register."""
+
+    __tablename__ = "stock_items"
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    name_en: Mapped[str] = mapped_column(String(200))
+    name_gu: Mapped[str | None] = mapped_column(String(200))
+    category: Mapped[str] = mapped_column(String(20), default="consumable")  # dead_stock, consumable
+    unit: Mapped[str] = mapped_column(String(30))
+    remarks: Mapped[str | None] = mapped_column(Text)
+
+
+class StockEntry(Syncable, Base):
+    """A receipt into or an issue out of stock; the balance is the running sum by date."""
+
+    __tablename__ = "stock_entries"
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("stock_items.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))  # receipt, issue
+    entry_date: Mapped[dt.date] = mapped_column(Date, index=True)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3))
+    rate: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    voucher_number: Mapped[str | None] = mapped_column(String(100))  # bill no. / issue voucher no.
+    party: Mapped[str | None] = mapped_column(String(300))  # supplier or issued to
+    remarks: Mapped[str | None] = mapped_column(Text)
+
+
+class StockVerification(Syncable, Base):
+    """Yearly physical verification of one stock item."""
+
+    __tablename__ = "stock_verifications"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "school_id", "item_id", "academic_year", name="uq_stock_verification"),
+    )
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("stock_items.id"), index=True)
+    academic_year: Mapped[str] = mapped_column(String(20))
+    verified_on: Mapped[dt.date] = mapped_column(Date)
+    book_balance: Mapped[Decimal] = mapped_column(Numeric(14, 3))
+    physical_quantity: Mapped[Decimal] = mapped_column(Numeric(14, 3))
+    verified_by_name: Mapped[str | None] = mapped_column(String(200))
+    remarks: Mapped[str | None] = mapped_column(Text)
+
+
+# ---------------------------------------------------------------- library register
+class LibraryBook(Syncable, Base):
+    """A book in the library accession register; accession number unique per school."""
+
+    __tablename__ = "library_books"
+    __table_args__ = (UniqueConstraint("workspace_id", "school_id", "accession_number", name="uq_library_accession"),)
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    accession_number: Mapped[str] = mapped_column(String(30))
+    accession_date: Mapped[dt.date | None] = mapped_column(Date)
+    title_en: Mapped[str | None] = mapped_column(String(300), index=True)
+    title_gu: Mapped[str | None] = mapped_column(String(300), index=True)
+    author: Mapped[str | None] = mapped_column(String(300))
+    publisher: Mapped[str | None] = mapped_column(String(300))
+    publication_year: Mapped[int | None] = mapped_column(Integer)
+    price: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    isbn: Mapped[str | None] = mapped_column(String(20))
+    category: Mapped[str | None] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(20), default="available")  # available, issued, lost, withdrawn
+    remarks: Mapped[str | None] = mapped_column(Text)
+
+
+class LibraryLoan(Syncable, Base):
+    """A book issued to a student or a staff member."""
+
+    __tablename__ = "library_loans"
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    book_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("library_books.id"), index=True)
+    borrower_type: Mapped[str] = mapped_column(String(10))  # student, staff
+    student_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("students.id"), index=True)
+    employee_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("employees.id"), index=True)
+    borrower_name: Mapped[str] = mapped_column(String(200))
+    issue_date: Mapped[dt.date] = mapped_column(Date, index=True)
+    due_date: Mapped[dt.date] = mapped_column(Date, index=True)
+    return_date: Mapped[dt.date | None] = mapped_column(Date)
+    remarks: Mapped[str | None] = mapped_column(Text)
+
+
+# ------------------------------------------------------------------ grant register
+class Grant(Syncable, Base):
+    """A grant received by the school under a scheme, with its sanction order."""
+
+    __tablename__ = "grants"
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    scheme: Mapped[str] = mapped_column(String(300))
+    financial_year: Mapped[str | None] = mapped_column(String(20))
+    sanction_order_number: Mapped[str] = mapped_column(String(100))
+    sanction_date: Mapped[dt.date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    received_date: Mapped[dt.date | None] = mapped_column(Date)
+    purpose: Mapped[str | None] = mapped_column(Text)
+    remarks: Mapped[str | None] = mapped_column(Text)
+
+
+class GrantExpense(Syncable, Base):
+    """Expenditure against a grant; ``override_reason`` is set when it exceeds the grant."""
+
+    __tablename__ = "grant_expenses"
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    grant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("grants.id"), index=True)
+    expense_date: Mapped[dt.date] = mapped_column(Date, index=True)
+    voucher_number: Mapped[str] = mapped_column(String(100))
+    particulars: Mapped[str] = mapped_column(Text)
+    payee: Mapped[str | None] = mapped_column(String(300))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    over_grant: Mapped[bool] = mapped_column(Boolean, default=False)
+    override_reason: Mapped[str | None] = mapped_column(Text)
+
+
+# ------------------------------------------------------------- inspection register
+class Inspection(Syncable, Base):
+    """An inspection visit by an officer."""
+
+    __tablename__ = "inspections"
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    visit_date: Mapped[dt.date] = mapped_column(Date, index=True)
+    officer_name: Mapped[str] = mapped_column(String(200))
+    designation: Mapped[str | None] = mapped_column(String(200))
+    purpose: Mapped[str | None] = mapped_column(String(300))
+    remarks: Mapped[str | None] = mapped_column(Text)
+
+
+class InspectionPoint(Syncable, Base):
+    """A compliance point raised during an inspection."""
+
+    __tablename__ = "inspection_points"
+    school_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("schools.id"), index=True)
+    inspection_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("inspections.id"), index=True)
+    serial: Mapped[int] = mapped_column(Integer)
+    point: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open, in_progress, complied
+    action_taken: Mapped[str | None] = mapped_column(Text)
+    compliance_date: Mapped[dt.date | None] = mapped_column(Date)

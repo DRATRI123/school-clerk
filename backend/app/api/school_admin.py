@@ -1,5 +1,7 @@
 """School administration (Part 15): student master, General Register, leaving / bonafide /
-character certificates, daily attendance with the monthly register, inward/outward register."""
+character certificates, year-end promotion with class history (enrolments), daily attendance
+with the monthly register, inward/outward register. Stock, library, grant and inspection
+registers are in ``school_registers``."""
 
 from __future__ import annotations
 
@@ -17,7 +19,15 @@ from app.core.storage import LocalStorage
 from app.documents.docx_renderer import render_docx
 from app.documents.pdf_renderer import html_to_pdf, render_html, render_pdf
 from app.documents.xlsx_renderer import render_xlsx
-from app.models import AcademicYear, AttendanceDay, Correspondence, Student, StudentCertificate
+from app.models import (
+    AcademicYear,
+    AttendanceDay,
+    Correspondence,
+    PromotionBatch,
+    Student,
+    StudentCertificate,
+    StudentEnrolment,
+)
 from app.school_admin.certificates import (
     LAYOUTS,
     academic_year_for,
@@ -241,10 +251,16 @@ def get_student(student_id: uuid.UUID, ctx: WorkspaceContext = Depends(workspace
         .where(StudentCertificate.student_id == s.id)
         .order_by(StudentCertificate.issue_date.desc(), StudentCertificate.created_at.desc())
     ).all()
+    enrolments = ctx.db.scalars(
+        svc.query("student_enrolment")
+        .where(StudentEnrolment.student_id == s.id)
+        .order_by(StudentEnrolment.academic_year.desc())
+    ).all()
     return {
         "student": student_view(ctx, s),
         "school": _school(ctx, s.school_id),
         "certificates": [_cert_view(ctx, c, with_snapshot=False) for c in certs],
+        "enrolments": [svc.to_dict("student_enrolment", e) for e in enrolments],
     }
 
 
@@ -255,8 +271,26 @@ def update_student(student_id: uuid.UUID, body: StudentPatch, ctx: WorkspaceCont
         if required in fields and not fields[required]:
             raise ServiceError(f"{required} cannot be blank", code="invalid_value")
     s = ctx.records.update("student", student_id, fields, expected_version=body.expected_version)
+    if {"current_standard", "division", "roll_number"} & set(fields):
+        _sync_current_enrolment(ctx, s)
     ctx.commit()
     return student_view(ctx, s)
+
+
+def _sync_current_enrolment(ctx: WorkspaceContext, s: Student) -> None:
+    """A class correction also corrects the student's open enrolment row (the latest year,
+    not yet closed by a promotion); closed years stay as history."""
+    e = ctx.db.scalars(
+        ctx.records.query("student_enrolment")
+        .where(StudentEnrolment.student_id == s.id)
+        .order_by(StudentEnrolment.academic_year.desc())
+    ).first()
+    if e is not None and e.result is None and s.current_standard:
+        ctx.records.update(
+            "student_enrolment",
+            e.id,
+            {"standard": s.current_standard, "division": s.division or "", "roll_number": s.roll_number},
+        )
 
 
 # --------------------------------------------------------- General Register
@@ -613,7 +647,7 @@ class AttendanceIn(BaseModel):
     expected_version: int | None = None
 
 
-def _class_students(ctx: WorkspaceContext, school_id, standard: str, division: str) -> list[Student]:
+def _current_class(ctx: WorkspaceContext, school_id, standard: str, division: str) -> list[Student]:
     stmt = ctx.records.query("student").where(
         Student.school_id == school_id, Student.current_standard == standard, Student.status == "studying"
     )
@@ -621,7 +655,44 @@ def _class_students(ctx: WorkspaceContext, school_id, standard: str, division: s
         stmt = stmt.where(Student.division == division)
     else:
         stmt = stmt.where(or_(Student.division.is_(None), Student.division == ""))
-    return list(ctx.db.scalars(stmt.order_by(Student.roll_number, Student.name_en)).all())
+    return list(ctx.db.scalars(stmt).all())
+
+
+def class_roster(
+    ctx: WorkspaceContext, school_id, standard: str, division: str, year: str, *, since: dt.date | None = None
+) -> list[Student]:
+    """Students of a standard/division in academic year ``year``.
+
+    The enrolment history decides; in the running academic year, students of the class
+    with no enrolment row for that year (new admissions) are added from the master.
+    A year with no enrolment rows at all (data from before promotions were recorded)
+    uses the current class. Students who left before ``since`` are not listed."""
+    svc = ctx.records
+    rows = ctx.db.scalars(
+        svc.query("student_enrolment").where(
+            StudentEnrolment.school_id == school_id, StudentEnrolment.academic_year == year
+        )
+    ).all()
+    mine = {r.student_id: r for r in rows if r.standard == standard and (r.division or "") == division}
+    students: list[Student] = []
+    if mine:
+        students = list(ctx.db.scalars(svc.query("student").where(Student.id.in_(list(mine)))).all())
+    if not rows or year == year_label(ctx, school_id, dt.date.today()):
+        enrolled = {r.student_id for r in rows}
+        students += [s for s in _current_class(ctx, school_id, standard, division) if s.id not in enrolled]
+    if since is not None:
+        students = [s for s in students if not (s.status != "studying" and s.left_date and s.left_date < since)]
+    roll = {sid: r.roll_number for sid, r in mine.items()}
+
+    def key(s: Student):
+        n = roll.get(s.id) if roll.get(s.id) is not None else s.roll_number
+        return (n is None, n or 0, s.name_en)
+
+    return sorted(students, key=key)
+
+
+def _class_students(ctx: WorkspaceContext, school_id, standard: str, division: str, on: dt.date) -> list[Student]:
+    return class_roster(ctx, school_id, standard, division, year_label(ctx, school_id, on), since=on)
 
 
 def _day(ctx: WorkspaceContext, school_id, on: dt.date, standard: str, division: str) -> AttendanceDay | None:
@@ -657,7 +728,7 @@ def get_attendance(
     _school(ctx, school_id)
     day = _day(ctx, school_id, on_date, standard, division)
     return {
-        "students": [_brief(s) for s in _class_students(ctx, school_id, standard, division)],
+        "students": [_brief(s) for s in _class_students(ctx, school_id, standard, division, on_date)],
         "day": ctx.records.to_dict("attendance_day", day) if day else None,
     }
 
@@ -668,7 +739,8 @@ def save_attendance(body: AttendanceIn, ctx: WorkspaceContext = Depends(workspac
     _school(ctx, body.school_id)
     if body.on_date > dt.date.today():
         raise ServiceError("Attendance cannot be marked for a future date", code="invalid_dates")
-    allowed = {str(s.id) for s in _class_students(ctx, body.school_id, body.standard, body.division)}
+    roster = _class_students(ctx, body.school_id, body.standard, body.division, body.on_date)
+    allowed = {str(s.id) for s in roster}
     bad = [k for k, v in body.marks.items() if v not in ("P", "A") or k not in allowed]
     if bad:
         raise ServiceError(
@@ -721,7 +793,9 @@ def monthly_register(ctx: WorkspaceContext, school_id, standard: str, division: 
     by_day = {d.on_date.day: d for d in days}
     working = sorted(n for n, d in by_day.items() if not d.holiday)
     holidays = sorted(n for n, d in by_day.items() if d.holiday)
-    students = _class_students(ctx, school_id, standard, division)
+    # class membership in the month's academic year (enrolment history), not today's class
+    academic_year = year_label(ctx, school_id, first)
+    students = class_roster(ctx, school_id, standard, division, academic_year, since=first)
     # include students who have marks this month but have since left or moved class
     marked_ids = {sid for d in days for sid in (d.marks or {})}
     known = {str(s.id) for s in students}
@@ -746,6 +820,7 @@ def monthly_register(ctx: WorkspaceContext, school_id, standard: str, division: 
         rows.append({**_brief(s), "marks": marks, "present": present, "absent": absent})
     return {
         "month": f"{year:04d}-{mon:02d}",
+        "academic_year": academic_year,
         "days_in_month": ndays,
         "working_days": working,
         "holidays": holidays,
@@ -935,3 +1010,240 @@ def export_correspondence(
         media_type=XLSX,
         headers={"Content-Disposition": f'attachment; filename="{direction}-register-{year}.xlsx"'},
     )
+
+
+# ----------------------------------------------------------------- promotion
+YEAR_LABEL = r"^\d{4}-\d{2}$"
+RESULTS = "^(promote|detain|left|passed)$"
+RESULT_STORED = {"promote": "promoted", "detain": "detained", "left": "left", "passed": "passed"}
+
+
+class PromotionItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    student_id: uuid.UUID
+    result: str = Field(pattern=RESULTS)
+    to_division: str | None = Field(None, max_length=10)
+    remarks: str | None = Field(None, max_length=1000)
+
+
+class PromotionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    school_id: uuid.UUID
+    from_year: str = Field(pattern=YEAR_LABEL)
+    to_year: str = Field(pattern=YEAR_LABEL)
+    standard: str = Field(min_length=1, max_length=20)
+    division: str = Field("", max_length=10)
+    to_standard: str | None = Field(None, min_length=1, max_length=20)
+    to_division: str = Field("", max_length=10)
+    left_date: dt.date | None = None
+    items: list[PromotionItem] = Field(min_length=1, max_length=1000)
+
+
+def next_standard(standard: str) -> str | None:
+    return str(int(standard) + 1) if standard.isdigit() else None
+
+
+def _check_years(from_year: str, to_year: str) -> None:
+    if int(to_year[:4]) != int(from_year[:4]) + 1:
+        raise ServiceError("Promotion is from one academic year to the next", code="invalid_value")
+
+
+def _enrolments(ctx: WorkspaceContext, school_id, year: str) -> dict:
+    rows = ctx.db.scalars(
+        ctx.records.query("student_enrolment").where(
+            StudentEnrolment.school_id == school_id, StudentEnrolment.academic_year == year
+        )
+    ).all()
+    return {r.student_id: r for r in rows}
+
+
+def _promotion_roster(ctx: WorkspaceContext, school_id, standard, division, from_year, to_year):
+    """Students of the class in ``from_year``: those enrolled there, plus students whose current
+    class it is and who have no enrolment row for either year (not processed yet)."""
+    a_rows, b_rows = _enrolments(ctx, school_id, from_year), _enrolments(ctx, school_id, to_year)
+    ids = [sid for sid, r in a_rows.items() if r.standard == standard and (r.division or "") == division]
+    students = list(ctx.db.scalars(ctx.records.query("student").where(Student.id.in_(ids))).all()) if ids else []
+    students += [
+        s for s in _current_class(ctx, school_id, standard, division) if s.id not in a_rows and s.id not in b_rows
+    ]
+    # students who left during the year are not promoted (unless this class was already processed)
+    students = [s for s in students if s.status == "studying" or (s.id in a_rows and a_rows[s.id].result is not None)]
+    students.sort(key=lambda s: (s.roll_number is None, s.roll_number or 0, s.name_en))
+    return students, a_rows, b_rows
+
+
+@router.get("/promotion/preview")
+def promotion_preview(
+    school_id: uuid.UUID,
+    from_year: str = Query(pattern=YEAR_LABEL),
+    to_year: str = Query(pattern=YEAR_LABEL),
+    standard: str = Query(min_length=1, max_length=20),
+    division: str = Query("", max_length=10),
+    ctx: WorkspaceContext = Depends(workspace_context),
+):
+    _school(ctx, school_id)
+    _check_years(from_year, to_year)
+    students, a_rows, b_rows = _promotion_roster(ctx, school_id, standard, division, from_year, to_year)
+    svc = ctx.records
+    out = []
+    for s in students:
+        a, b = a_rows.get(s.id), b_rows.get(s.id)
+        processed = (a is not None and a.result is not None) or b is not None
+        out.append(
+            {
+                **_brief(s),
+                "status": s.status,
+                "current_standard": s.current_standard,
+                "division": s.division,
+                "from_enrolment": svc.to_dict("student_enrolment", a) if a else None,
+                "to_enrolment": svc.to_dict("student_enrolment", b) if b else None,
+                "processed": processed,
+                "suggested_result": None if processed else "promote",
+            }
+        )
+    return {
+        "from_year": from_year,
+        "to_year": to_year,
+        "standard": standard,
+        "division": division,
+        "suggested_to_standard": next_standard(standard),
+        "students": out,
+    }
+
+
+def _year_end(ctx: WorkspaceContext, school_id, label: str) -> dt.date:
+    y = ctx.db.scalars(
+        ctx.records.query("academic_year").where(AcademicYear.school_id == school_id, AcademicYear.label == label)
+    ).first()
+    return y.end_date if y else dt.date(int(label[:4]) + 1, 5, 31)
+
+
+@router.post("/promotion/apply", status_code=201)
+def promotion_apply(body: PromotionIn, ctx: WorkspaceContext = Depends(workspace_context)):
+    """Apply the year-end results of one class in a single audited batch."""
+    ctx.require("student.write")
+    _school(ctx, body.school_id)
+    _check_years(body.from_year, body.to_year)
+    students, a_rows, b_rows = _promotion_roster(
+        ctx, body.school_id, body.standard, body.division, body.from_year, body.to_year
+    )
+    by_id = {s.id: s for s in students}
+    given = [i.student_id for i in body.items]
+    if len(set(given)) != len(given):
+        raise ServiceError("A student is listed twice", code="invalid_value")
+    extra = [str(x) for x in set(given) - set(by_id)]
+    missing = [str(x) for x in set(by_id) - set(given)]
+    if extra or missing:
+        raise ServiceError(
+            "Give a result for every student of the class, and only for them",
+            code="roster_mismatch",
+            details={"extra": extra[:50], "missing": missing[:50]},
+        )
+    done = [
+        str(i.student_id)
+        for i in body.items
+        if (i.student_id in a_rows and a_rows[i.student_id].result is not None) or i.student_id in b_rows
+    ]
+    if done:
+        raise ServiceError(
+            "Some students were already promoted for this year", code="already_promoted", details={"ids": done[:50]}
+        )
+    if any(i.result == "promote" for i in body.items) and not body.to_standard:
+        raise ServiceError("Choose the standard to promote to", code="invalid_value")
+    leaving = body.left_date or _year_end(ctx, body.school_id, body.from_year)
+    counts: dict[str, int] = {}
+    for i in body.items:
+        counts[RESULT_STORED[i.result]] = counts.get(RESULT_STORED[i.result], 0) + 1
+
+    svc = ctx.records
+    batch = svc.create(
+        "promotion_batch",
+        {
+            "school_id": str(body.school_id),
+            "from_year": body.from_year,
+            "to_year": body.to_year,
+            "standard": body.standard,
+            "division": body.division,
+            "to_standard": body.to_standard,
+            "to_division": body.to_division,
+            "counts": counts,
+            "status": "applied",
+            "applied_by": str(ctx.user.id),
+            "applied_on": dt.date.today().isoformat(),
+        },
+    )
+    for i in body.items:
+        s = by_id[i.student_id]
+        closing = {"result": RESULT_STORED[i.result], "promotion_batch_id": str(batch.id), "remarks": i.remarks}
+        a = a_rows.get(s.id)
+        if a is None:
+            svc.create(
+                "student_enrolment",
+                {
+                    **closing,
+                    "school_id": str(body.school_id),
+                    "student_id": str(s.id),
+                    "academic_year": body.from_year,
+                    "standard": body.standard,
+                    "division": body.division,
+                    "roll_number": s.roll_number,
+                },
+            )
+        else:
+            svc.update("student_enrolment", a.id, closing)
+        if i.result in ("promote", "detain"):
+            promoted = i.result == "promote"
+            standard = body.to_standard if promoted else body.standard
+            if promoted:
+                division = i.to_division if i.to_division is not None else body.to_division
+            else:
+                division = body.division
+            svc.create(
+                "student_enrolment",
+                {
+                    "school_id": str(body.school_id),
+                    "student_id": str(s.id),
+                    "academic_year": body.to_year,
+                    "standard": standard,
+                    "division": division,
+                    "promotion_batch_id": str(batch.id),
+                },
+            )
+            if promoted:
+                svc.update("student", s.id, {"current_standard": standard, "division": division})
+        else:
+            svc.update("student", s.id, {"status": i.result, "left_date": leaving.isoformat()})
+    svc.audit(
+        "student.promotion",
+        "promotion_batch",
+        batch.id,
+        {"from_year": body.from_year, "to_year": body.to_year, "standard": body.standard, "counts": counts},
+    )
+    ctx.commit()
+    return svc.to_dict("promotion_batch", batch)
+
+
+@router.get("/promotion/batches")
+def promotion_batches(school_id: uuid.UUID, ctx: WorkspaceContext = Depends(workspace_context)):
+    _school(ctx, school_id)
+    rows = ctx.db.scalars(
+        ctx.records.query("promotion_batch")
+        .where(PromotionBatch.school_id == school_id)
+        .order_by(PromotionBatch.created_at.desc())
+    ).all()
+    return [ctx.records.to_dict("promotion_batch", b) for b in rows]
+
+
+@router.get("/enrolments")
+def class_list(
+    school_id: uuid.UUID,
+    academic_year: str = Query(pattern=YEAR_LABEL),
+    standard: str = Query(min_length=1, max_length=20),
+    division: str = Query("", max_length=10),
+    ctx: WorkspaceContext = Depends(workspace_context),
+):
+    """Class list of a standard/division in an academic year, from the enrolment history."""
+    _school(ctx, school_id)
+    rows = _enrolments(ctx, school_id, academic_year)
+    students = class_roster(ctx, school_id, standard, division, academic_year)
+    return [{**_brief(s), "status": s.status, "result": rows[s.id].result if s.id in rows else None} for s in students]

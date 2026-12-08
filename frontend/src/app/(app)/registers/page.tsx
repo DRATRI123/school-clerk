@@ -1,13 +1,18 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { errorText, useToast } from "@/components/providers";
+import { ExportButton } from "@/components/registers/common";
+import { GrantRegister } from "@/components/registers/grants";
+import { InspectionRegister } from "@/components/registers/inspections";
+import { LibraryRegister } from "@/components/registers/library";
+import { StockRegister } from "@/components/registers/stock";
 import { SchoolPicker, useSchool } from "@/components/school-picker";
 import { Alert, Button, Card, Dialog, Empty, Field, Input, PageHeader, Spinner, Tabs, Textarea } from "@/components/ui";
-import { api, download } from "@/lib/api";
+import { api } from "@/lib/api";
 import { fmtDate } from "@/lib/employee-fields";
 import { useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
@@ -123,59 +128,30 @@ function EntryDialog({
   );
 }
 
-export default function RegistersPage() {
+function CorrespondenceRegister({ schoolId }: { schoolId: string }) {
   const { t, lang } = useI18n();
   const { can } = useSession();
-  const toast = useToast();
-  const school = useSchool();
   const [direction, setDirection] = useState<Direction>("inward");
   const [year, setYear] = useState(new Date().getFullYear());
   const [q, setQ] = useState("");
   const [dialog, setDialog] = useState<{ entry: Entry | null } | null>(null);
   const list = useQuery({
-    queryKey: ["correspondence", school.schoolId, direction, year, q],
-    queryFn: () =>
-      api<Entry[]>("/school/correspondence", { query: { school_id: school.schoolId, direction, year, q } }),
-    enabled: !!school.schoolId,
-  });
-  const exp = useMutation({
-    mutationFn: () =>
-      download(
-        `/school/correspondence/export?${new URLSearchParams({ school_id: school.schoolId!, direction, year: String(year), lang })}`,
-        undefined,
-        `${direction}-register-${year}.xlsx`,
-      ),
-    onError: (e) => toast(errorText(e), "danger"),
+    queryKey: ["correspondence", schoolId, direction, year, q],
+    queryFn: () => api<Entry[]>("/school/correspondence", { query: { school_id: schoolId, direction, year, q } }),
   });
   const rows = list.data ?? [];
   return (
     <>
-      <PageHeader
-        title={t("inwardOutward")}
-        actions={
-          <>
-            <SchoolPicker state={school} />
-            <Button variant="secondary" onClick={() => exp.mutate()} disabled={!school.schoolId || exp.isPending}>
-              <Download size={16} /> Excel
-            </Button>
-            {can("register.write") && school.schoolId && (
-              <Button onClick={() => setDialog({ entry: null })}>
-                <Plus size={16} /> {t("add")}
-              </Button>
-            )}
-          </>
-        }
-      />
-      <Tabs
-        tabs={[
-          { id: "inward", label: t("inward") },
-          { id: "outward", label: t("outward") },
-        ]}
-        value={direction}
-        onChange={setDirection}
-      />
       <Card>
-        <div className="flex flex-wrap gap-3 border-b border-border p-4">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">
+          <Tabs
+            tabs={[
+              { id: "inward", label: t("inward") },
+              { id: "outward", label: t("outward") },
+            ]}
+            value={direction}
+            onChange={setDirection}
+          />
           <Input
             type="number"
             value={year}
@@ -184,6 +160,17 @@ export default function RegistersPage() {
             aria-label={t("year")}
           />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("search")} className="max-w-sm" aria-label={t("search")} />
+          <span className="flex-1" />
+          <ExportButton
+            path="/school/correspondence/export"
+            query={{ school_id: schoolId, direction, year: String(year) }}
+            filename={`${direction}-register-${year}.xlsx`}
+          />
+          {can("register.write") && (
+            <Button onClick={() => setDialog({ entry: null })}>
+              <Plus size={16} /> {t("add")}
+            </Button>
+          )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -225,15 +212,52 @@ export default function RegistersPage() {
           {list.data && rows.length === 0 && <Empty>{t("noData")}</Empty>}
         </div>
       </Card>
-      {dialog && school.schoolId && (
+      {dialog && (
         <EntryDialog
           key={dialog.entry?.id ?? "new"}
           open
           direction={direction}
-          schoolId={school.schoolId}
+          schoolId={schoolId}
           entry={dialog.entry}
           onClose={() => setDialog(null)}
         />
+      )}
+    </>
+  );
+}
+
+type Register = "correspondence" | "stock" | "library" | "grants" | "inspections";
+
+export default function RegistersPage() {
+  const { t } = useI18n();
+  const school = useSchool();
+  const [register, setRegister] = useState<Register>("correspondence");
+  return (
+    <>
+      <PageHeader title={t("registers")} actions={<SchoolPicker state={school} />} />
+      <Tabs
+        tabs={[
+          { id: "correspondence", label: t("inwardOutward") },
+          { id: "stock", label: t("stockTab") },
+          { id: "library", label: t("libraryTab") },
+          { id: "grants", label: t("grantsTab") },
+          { id: "inspections", label: t("inspectionsTab") },
+        ]}
+        value={register}
+        onChange={setRegister}
+      />
+      {!school.schoolId ? (
+        <Empty>{school.loading ? <Spinner /> : t("noSchoolYet")}</Empty>
+      ) : register === "correspondence" ? (
+        <CorrespondenceRegister key={school.schoolId} schoolId={school.schoolId} />
+      ) : register === "stock" ? (
+        <StockRegister key={school.schoolId} schoolId={school.schoolId} />
+      ) : register === "library" ? (
+        <LibraryRegister key={school.schoolId} schoolId={school.schoolId} />
+      ) : register === "grants" ? (
+        <GrantRegister key={school.schoolId} schoolId={school.schoolId} />
+      ) : (
+        <InspectionRegister key={school.schoolId} schoolId={school.schoolId} />
       )}
     </>
   );

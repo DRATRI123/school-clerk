@@ -58,6 +58,18 @@ ENTITY_LABELS: dict[str, tuple[str, str]] = {
     "leave_policy": ("Leave policy", "રજા નીતિ"),
     "leave_application": ("Leave application", "રજા અરજી"),
     "leave_adjustment": ("Leave adjustment", "રજા સમાયોજન"),
+    # school registers
+    "student_enrolment": ("Class enrolment", "વર્ગ પ્રવેશ"),
+    "promotion_batch": ("Promotion batch", "વર્ગ બઢતી"),
+    "stock_item": ("Stock item", "સ્ટોક વસ્તુ"),
+    "stock_entry": ("Stock entry", "સ્ટોક નોંધ"),
+    "stock_verification": ("Stock verification", "સ્ટોક ચકાસણી"),
+    "library_book": ("Library book", "પુસ્તક"),
+    "library_loan": ("Library issue", "પુસ્તક આપ-લે"),
+    "grant": ("Grant", "ગ્રાન્ટ"),
+    "grant_expense": ("Grant expenditure", "ગ્રાન્ટ ખર્ચ"),
+    "inspection": ("Inspection", "નિરીક્ષણ"),
+    "inspection_point": ("Inspection point", "નિરીક્ષણ મુદ્દો"),
 }
 
 # Gujarati labels for common non-catalogue fields (catalogue fields use CATALOG).
