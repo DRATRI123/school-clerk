@@ -143,10 +143,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         auth,
         billing,
         documents,
+        dpdp,
         files,
         formulas,
         leave,
         pension,
+        portability,
         records,
         reports,
         salary,
@@ -175,6 +177,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(billing.router, prefix=v1)
     app.include_router(billing.webhooks, prefix=v1)
     app.include_router(billing.platform_billing, prefix=v1)
+    app.include_router(portability.router, prefix=v1)
+    app.include_router(dpdp.router, prefix=v1)
     app.include_router(admin.platform, prefix=v1)
     app.include_router(records.router, prefix=v1 + "/data")
 

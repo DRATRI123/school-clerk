@@ -17,6 +17,7 @@ from app.models import (
     AttendanceDay,
     Correspondence,
     CustomFieldDefinition,
+    DataRequest,
     DocumentRecord,
     DocumentTemplate,
     DocumentVersion,
@@ -223,7 +224,15 @@ ENTITIES: dict[str, EntitySpec] = {
         ),
         EntitySpec("leave_adjustment", LeaveAdjustment, policy="strict", employee_scoped=True),
         # Document management: metadata syncs; file bytes stay in the storage driver.
-        EntitySpec("stored_file", StoredFile, policy="strict", delete_permission="file.delete"),
+        # sha256/storage_key are fixed at creation; storage_key must be the tenant's content
+        # address of sha256 (app/files/blobs.py check), so a row can never point elsewhere.
+        EntitySpec(
+            "stored_file",
+            StoredFile,
+            policy="strict",
+            delete_permission="file.delete",
+            immutable=frozenset({"sha256", "storage_key", "size_bytes"}),
+        ),
         EntitySpec("document_record", DocumentRecord, delete_permission="file.delete"),
         EntitySpec("document_version", DocumentVersion, policy="strict", delete_permission="file.delete"),
         EntitySpec(
@@ -380,6 +389,33 @@ ENTITIES: dict[str, EntitySpec] = {
             unique=(("employee_id", "fy"),),
             employee_scoped=True,
         ),
+        # DPDP data-principal requests: status, dates, plan and approval change only
+        # through /dpdp endpoints (internal "data.requests.engine" permission).
+        EntitySpec(
+            "data_request",
+            DataRequest,
+            policy="strict",
+            guarded={
+                f: "data.requests.engine"
+                for f in (
+                    "status",
+                    "sla_due_on",
+                    "rules_version",
+                    "handled_by",
+                    "started_at",
+                    "completed_at",
+                    "refusal_reason",
+                    "erasure_plan",
+                    "erasure_proposed_by",
+                    "erasure_proposed_at",
+                    "erasure_approved_by",
+                    "erasure_approved_at",
+                    "outcome",
+                )
+            },
+            locked_when=("status", frozenset({"completed", "refused"})),
+            immutable=frozenset({"subject_entity", "subject_id", "request_type"}),
+        ),
     ]
 }
 
@@ -431,6 +467,7 @@ ENTITY_PERMISSIONS = {
     "salary_line": ("salary.read", "salary.write"),
     "tax_pack": ("salary.read", "salary.tax.manage"),
     "tax_declaration": ("salary.read", "salary.write"),
+    "data_request": ("data.requests", "data.requests"),
 }
 
 MODEL_SPECS = {s.model: s for s in ENTITIES.values()}

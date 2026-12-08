@@ -484,11 +484,12 @@ def approve(
     app_id: uuid.UUID,
     body: DecisionIn,
     bypass_workflow: bool = False,
+    bypass_reason: str | None = Query(None, max_length=1000),
     ctx: WorkspaceContext = Depends(workspace_context),
 ):
     ctx.require("leave.approve")
     ctx.records.get("leave_application", app_id)
-    dctx = gate.direct_decision(ctx, "leave_application", app_id, "approve", bypass_workflow)
+    dctx = gate.direct_decision(ctx, "leave_application", app_id, "approve", bypass_workflow, bypass_reason)
     a = approve_application(dctx, app_id, body.note, body.order_number)
     ctx.commit()
     return _view(ctx, "leave_application", a)
@@ -503,11 +504,12 @@ def reject(
     app_id: uuid.UUID,
     body: ReasonIn,
     bypass_workflow: bool = False,
+    bypass_reason: str | None = Query(None, max_length=1000),
     ctx: WorkspaceContext = Depends(workspace_context),
 ):
     ctx.require("leave.approve")
     ctx.records.get("leave_application", app_id)
-    dctx = gate.direct_decision(ctx, "leave_application", app_id, "reject", bypass_workflow)
+    dctx = gate.direct_decision(ctx, "leave_application", app_id, "reject", bypass_workflow, bypass_reason)
     a = reject_application(dctx, app_id, body.note)
     ctx.commit()
     return _view(ctx, "leave_application", a)

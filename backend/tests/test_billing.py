@@ -357,6 +357,9 @@ def test_expiry_blocks_writes_but_allows_reads_and_export(client):
     )
     assert exp.status_code == 200, exp.text
     assert owner.get("/api/v1/billing/summary").status_code == 200
+    # Whole-workspace export and DPDP requests (a legal duty) stay open.
+    assert owner.get("/api/v1/portability/export").status_code == 200
+    assert owner.post("/api/v1/dpdp/requests", json={}).status_code != 402
     # Billing writes stay open so the customer can renew.
     assert (
         owner.post(

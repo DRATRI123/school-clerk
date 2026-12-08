@@ -10,13 +10,14 @@ import re
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 
 from app.core.db import utcnow
 from app.core.storage import get_storage
+from app.files.blobs import SHA256_RE, blob_key
 from app.files.retention import Rule, past_retention
 from app.files.validation import INLINE, UploadRejected, check_upload, content_disposition
 from app.models import DocumentRecord, DocumentVersion, RetentionPolicy, ServiceEvent, StoredFile
@@ -69,7 +70,7 @@ async def _read_upload(ctx: WorkspaceContext, upload: UploadFile) -> tuple[bytes
 
 def _blob_key(ctx: WorkspaceContext, sha: str) -> str:
     # content-addressed per tenant: identical bytes are stored once per tenant
-    return f"{ctx.tenant_id}/blobs/{sha[:2]}/{sha}"
+    return blob_key(ctx.tenant_id, sha)
 
 
 def _store(ctx: WorkspaceContext, data: bytes, mime: str, name: str) -> StoredFile:
@@ -644,3 +645,96 @@ def retention_report(as_of: dt.date | None = None, ctx: WorkspaceContext = Depen
         if _visible(ctx, d)
     ]
     return past_retention(docs, rules, as_of or dt.date.today())
+
+
+# ------------------------------------------------- blob content for sync nodes
+# Desktop/offline nodes sync file *metadata* (stored_file rows) through /sync; the bytes
+# travel through these endpoints. Blobs are content-addressed (SHA-256) per tenant, so
+# uploads are idempotent and verified against their name.
+class BlobQuery(BaseModel):
+    sha256: list[str] = Field(max_length=500)
+
+
+def _check_sha(sha: str) -> str:
+    if not SHA256_RE.match(sha):
+        raise _error(422, "invalid_sha256", "sha256 must be 64 lower-case hex characters")
+    return sha
+
+
+@router.post("/blobs/missing")
+def missing_blobs(body: BlobQuery, ctx: WorkspaceContext = Depends(workspace_context)):
+    """Which of these blobs the server does not hold yet (a node uploads only those)."""
+    ctx.require("file.write")
+    storage = get_storage(ctx.settings)
+    shas = sorted({_check_sha(x) for x in body.sha256})
+    return {"missing": [x for x in shas if not storage.exists(_blob_key(ctx, x))]}
+
+
+@router.put("/blobs/{sha256}")
+async def put_blob(sha256: str, request: Request, ctx: WorkspaceContext = Depends(workspace_context)):
+    """Upload the bytes of a file created on a node, before its stored_file row is pushed.
+    The body must hash to ``sha256``; size and type checks are those of a normal upload.
+    Repeating the upload is harmless."""
+    ctx.require("file.write")
+    _check_sha(sha256)
+    storage = get_storage(ctx.settings)
+    key = _blob_key(ctx, sha256)
+    limit = ctx.settings.file_max_bytes
+    buf = bytearray()
+    async for chunk in request.stream():
+        buf += chunk
+        if len(buf) > limit:
+            raise _error(413, "file_too_large", f"File is larger than {limit // (1024 * 1024)} MB")
+    data = bytes(buf)
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise _error(422, "checksum_mismatch", "The uploaded bytes do not match the sha256 in the address")
+    name = request.headers.get("x-file-name") or "file"
+    try:
+        mime, _ = check_upload(data, name, max_bytes=limit, allowed=list(ctx.settings.file_allowed_mime))
+    except UploadRejected as exc:
+        raise _error(_REJECT_STATUS.get(exc.code, 422), exc.code, exc.message) from exc
+    if storage.exists(key):
+        return {"sha256": sha256, "created": False, "mime_type": mime}
+    storage.put(key, data)
+    ctx.records.audit("file.blob_upload", "stored_file", None, {"sha256": sha256, "mime": mime, "size": len(data)})
+    ctx.commit()
+    return {"sha256": sha256, "created": True, "mime_type": mime}
+
+
+def _blob_visible(ctx: WorkspaceContext, f: StoredFile) -> bool:
+    """A blob may be fetched when a document the user can see uses it, or when no
+    document uses it yet and the user uploaded it or is not limited to some schools."""
+    docs = ctx.db.scalars(
+        select(DocumentRecord).where(
+            or_(
+                DocumentRecord.current_file_id == f.id,
+                DocumentRecord.id.in_(select(DocumentVersion.document_id).where(DocumentVersion.file_id == f.id)),
+            )
+        )
+    ).all()
+    if not docs:
+        return ctx.actor.school_ids is None or f.updated_by == ctx.user.id
+    return any(_visible(ctx, d) for d in docs)
+
+
+@router.get("/blobs/{sha256}")
+def get_blob(sha256: str, ctx: WorkspaceContext = Depends(workspace_context)):
+    """Bytes of a stored file of this workspace, for a node that pulled its metadata."""
+    ctx.require("file.read")
+    _check_sha(sha256)
+    f = ctx.db.scalars(ctx.records.query("stored_file").where(StoredFile.sha256 == sha256)).first()
+    if f is None or not _blob_visible(ctx, f):
+        raise NotFound("File not found")
+    storage = get_storage(ctx.settings)
+    if not storage.exists(f.storage_key):
+        raise _error(404, "file_content_missing", "The file's content is not available on this server yet")
+    data = storage.get(f.storage_key)
+    if hashlib.sha256(data).hexdigest() != sha256:
+        raise _error(500, "file_integrity", "Stored file does not match its checksum")
+    ctx.records.audit("file.blob_download", "stored_file", f.id, {"sha256": sha256})
+    ctx.commit()
+    return Response(
+        data,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Content-SHA256": sha256},
+    )

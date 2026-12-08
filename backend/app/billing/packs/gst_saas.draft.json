@@ -28,6 +28,7 @@
   "write_allowed_paths": [
     "/api/v1/billing",
     "/api/v1/members",
+    "/api/v1/dpdp",
     "/api/v1/workflow/notifications",
     "/api/v1/reports/run",
     "/api/v1/reports/export",

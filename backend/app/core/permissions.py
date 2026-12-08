@@ -53,6 +53,8 @@ PERMISSIONS = {
     "salary.check": "Check and lock salary runs prepared by others",
     "salary.rules.manage": "Edit and approve salary packs (pay matrix, allowances, deductions)",
     "salary.tax.manage": "Edit and approve income-tax packs (slabs, rebate, surcharge, deduction caps)",
+    "data.export": "Export data: workspace export/restore (owner only) and DPDP access packages",
+    "data.requests": "Record and handle DPDP data-principal requests (access, correction, erasure)",
     "audit.read": "View audit log",
     "member.manage": "Manage users and roles",
     "settings.manage": "Manage workspace settings",

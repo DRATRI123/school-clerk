@@ -5,11 +5,12 @@
 // approved workflow is required (then the direct approve buttons are hidden).
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { GitBranch, Send } from "lucide-react";
+import { GitBranch, Send, ShieldAlert } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { errorText, useToast } from "@/components/providers";
-import { Badge, Button } from "@/components/ui";
+import { Alert, Badge, Button, Dialog, Field, Textarea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { pick, useI18n } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
@@ -39,6 +40,55 @@ export function useWorkflowRecords(entity: WfEntity) {
   return { required: !!q.data?.required, records: q.data?.records ?? {} };
 }
 
+// The direct decision endpoint of each entity (with ?bypass_workflow=true&bypass_reason=…).
+const BYPASS: Record<WfEntity, { path: (id: string) => string; body?: unknown }> = {
+  leave_application: { path: (id) => `/leave/applications/${id}/approve`, body: {} },
+  service_event: { path: (id) => `/data/service-events/${id}/approve` },
+  pension_case: { path: (id) => `/pension/cases/${id}/verify` },
+};
+
+/** Owner-only: decide directly although a workflow is required, with a written reason (audited). */
+function BypassButton({ entity, recordId }: { entity: WfEntity; recordId: string }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const go = useMutation({
+    mutationFn: () =>
+      api(BYPASS[entity].path(recordId), {
+        method: "POST",
+        body: BYPASS[entity].body,
+        query: { bypass_workflow: true, bypass_reason: reason.trim() },
+      }),
+    onSuccess: () => {
+      setOpen(false);
+      setReason("");
+      qc.invalidateQueries();
+      toast(t("approved"));
+    },
+    onError: (e) => toast(errorText(e), "danger"),
+  });
+  return (
+    <>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)} data-testid="workflow-bypass">
+        <ShieldAlert size={14} /> {t("wfiBypass")}
+      </Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={t("wfiBypass")}>
+        <div className="flex flex-col gap-3">
+          <Alert tone="warning">{t("wfiBypassHint")}</Alert>
+          <Field label={t("bypassReason")}>
+            <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <Button onClick={() => go.mutate()} disabled={reason.trim().length < 5 || go.isPending}>
+            {t("approve")}
+          </Button>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
 const TONE = { in_progress: "warning", returned: "info", approved: "success", rejected: "danger", cancelled: "neutral" } as const;
 const LABEL = {
   in_progress: "wfiInWorkflow",
@@ -64,9 +114,10 @@ export function WorkflowStatus({
   pending: boolean;
 }) {
   const { t, lang } = useI18n();
-  const { can } = useSession();
+  const { can, workspace } = useSession();
   const toast = useToast();
   const qc = useQueryClient();
+  const isOwner = workspace?.role === "owner";
   const start = useMutation({
     mutationFn: () => api("/workflow/instances", { method: "POST", body: { entity, record_id: recordId } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["workflow-records", entity] }),
@@ -81,6 +132,7 @@ export function WorkflowStatus({
           {t(LABEL[info.status])}
           {info.step_key ? `: ${pick(info, "step_name", lang)}` : ""}
         </Badge>
+        {required && pending && isOwner && <BypassButton entity={entity} recordId={recordId} />}
         {info.task_id ? (
           <Link href={`/workflow/?task=${info.task_id}`} className="text-xs text-primary hover:underline" data-testid="workflow-task-link">
             {t("wfiOpenTask")}
@@ -95,11 +147,16 @@ export function WorkflowStatus({
       </span>
     );
   }
-  if (required && pending && can("workflow.act")) {
+  if (required && pending && (can("workflow.act") || isOwner)) {
     return (
-      <Button size="sm" variant="secondary" onClick={() => start.mutate()} disabled={start.isPending} data-testid="workflow-send">
-        <Send size={14} /> {t("wfiSend")}
-      </Button>
+      <span className="inline-flex flex-wrap items-center gap-1">
+        {can("workflow.act") && (
+          <Button size="sm" variant="secondary" onClick={() => start.mutate()} disabled={start.isPending} data-testid="workflow-send">
+            <Send size={14} /> {t("wfiSend")}
+          </Button>
+        )}
+        {isOwner && <BypassButton entity={entity} recordId={recordId} />}
+      </span>
     );
   }
   return null;
