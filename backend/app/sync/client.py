@@ -261,6 +261,12 @@ class SyncClient:
                     if (ch["entity"], ch["id"]) in local_pending:
                         report.skipped_local_pending += 1
                         continue
+                    if ch.get("op") == "revoke":  # no longer readable by this user (e.g. made private)
+                        obj = s.get(ENTITIES[ch["entity"]].model, uuid.UUID(ch["id"]))
+                        if obj is not None:
+                            s.delete(obj)
+                        report.pulled += 1
+                        continue
                     apply_remote(s, ch["entity"], ch["data"])
                     report.pulled += 1
                 st.pull_cursor = page["cursor"]

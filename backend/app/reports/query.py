@@ -410,7 +410,9 @@ class Compiler:
             parent = self.aliases[rel[:-1]]
             alias = self.aliases[rel]
             fk = getattr(parent, rel[-1] + "_id")
-            stmt = stmt.outerjoin(alias, and_(alias.id == fk, alias.deleted_at.is_(None))).add_columns(alias)
+            # a joined row the reader may not see (other school, private) shows as empty
+            hidden = svc.row_filter(self.alias_entity[rel], alias)
+            stmt = stmt.outerjoin(alias, and_(alias.id == fk, alias.deleted_at.is_(None), *hidden)).add_columns(alias)
         conds = [self._condition(f, ref, params, today) for f, ref in self.filters]
         conds = [c for c in conds if c is not None]
         if conds:

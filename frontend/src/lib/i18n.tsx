@@ -477,6 +477,7 @@ const DICT = {
   wfiRequired: [
     "An approved workflow applies: decisions are taken on the workflow task, not here.",
     "મંજૂર વર્કફ્લો લાગુ છે: નિર્ણય અહીં નહીં, વર્કફ્લો કાર્ય પર લેવાય છે.",
+  ],
   // salary extensions (income tax, pay fixation, bank advice)
   incomeTax: ["Income tax", "આવકવેરો"],
   taxPacks: ["Income-tax packs", "આવકવેરા નિયમ સંગ્રહ"],

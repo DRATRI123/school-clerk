@@ -117,6 +117,7 @@ def workspace_context(
         school_ids=m.school_ids,
         device_id=(x_device_id or None) and x_device_id[:100],
         ip=request.client.host if request.client else None,
+        role=m.role,
     )
     return WorkspaceContext(auth.user, m, m.tenant_id, wid, db, actor, request.app.state.settings)
 

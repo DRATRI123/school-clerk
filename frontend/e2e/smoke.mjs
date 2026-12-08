@@ -173,11 +173,12 @@ try {
     ["students", "વિદ્યાર્થીઓ", "13-students"],
     ["students/gr", "જનરલ રજીસ્ટર", "14-gr-register"],
     ["students/attendance", "હાજરી", "15-attendance"],
-    ["registers", "આવક / જાવક", "16-registers"],
+    ["registers", "રજીસ્ટરો", "16-registers"],
     ["reports", "અહેવાલ", "17-reports"],
     ["reports/builder", "અહેવાલ", "18-report-builder"],
     ["files", "ફાઇલો", "19-files"],
     ["workflow", "વર્કફ્લો", "20-workflow"],
+    ["students/promotion", "વાર્ષિક વર્ગ બઢતી", "21-promotion"],
   ]) {
     step(`module page: ${p}`);
     await page.goto(`${base}/${p}/`);

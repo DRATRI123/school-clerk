@@ -28,7 +28,7 @@ on the desktop and syncs to the cloud.
   (`employee.date_of_birth` etc.) with mapping checks.
 * **Multi-tenant SaaS core.** Individual, school, organisation and professional
   accounts. Tenant and workspace isolation is enforced in the ORM for every query,
-  including subqueries. 8 roles and 53 permissions, school-scoped staff, plan limits,
+  including subqueries. 8 roles and 54 permissions, school-scoped staff, plan limits,
   and product-owner administration kept separate from customer administration.
 * **Offline-first sync.** Client-generated UUIDs, an outbox, idempotent push,
   incremental pull, tombstones, field-level conflict detection, strict review for
@@ -69,13 +69,21 @@ on the desktop and syncs to the cloud.
   salary runs per school with no-pay days from approved EOL, overrides with a reason,
   check by a second person and lock; arrear runs (revised minus drawn, head by head);
   register, pay bill (net in words), pay slip, annual statement and XLSX export;
-  increment helper that posts a submitted service-book entry. Sample pack is a DRAFT
-  with every value marked VERIFY.
+  increment and pay-fixation helpers that post submitted service-book entries, and an
+  explicit, audited "apply to employee master" once approved; per-head min/max caps;
+  generic bank advice (masked accounts). **Income-tax estimate**: tax packs per
+  financial year (old and new regime slabs, 87A rebate with marginal relief,
+  surcharge, cess, deduction caps, HRA exemption), verified employee declarations and
+  a projection with suggested monthly TDS that is copied into a bill only on request.
+  Sample salary and tax packs are DRAFTS with every value marked VERIFY.
 * **School administration.** Student master (GR number unique per school, date of
   birth in Gujarati and English words, encrypted Aadhaar), academic years, General
   Register with XLSX export, leaving / bonafide / character certificates (numbered,
   frozen snapshots, duplicates marked, PDF or Word template), daily attendance with a
-  monthly register, and an inward/outward register.
+  monthly register, year-end promotion with class history per academic year, and
+  registers: inward/outward (server-numbered), stock, library (accession register,
+  loans, overdue), grants (utilisation, reasoned overspend) and inspections
+  (compliance points).
 * **Reports.** Visual report builder over every entity, compiled onto the same
   tenant-, permission- and school-scoped queries as the rest of the app (no SQL from
   users); filters with relative dates and parameters, group subtotals in Decimal,
@@ -86,8 +94,15 @@ on the desktop and syncs to the cloud.
   and attachments on service-book entries.
 * **Workflow.** Multi-step approval definitions as data (roles, conditions written as
   formulas, SLA days; approved before use), task inbox with overdue flags, send-back,
-  maker-checker, in-app notifications with a bell, and completion hooks per record
-  type (form submissions wired).
+  maker-checker, in-app notifications with a bell. Leave applications, service-book
+  entries, pension cases and form submissions are decided through the workflow when an
+  approved definition exists (the direct approve buttons then defer to it; owner
+  bypass is audited), using the same checks as the direct endpoints.
+* **Row-level security on every read path.** Records API, sync pull, reports and
+  search share one visibility filter: notifications only for their user, private
+  reports only for their author, employee-linked and school-linked rows only for the
+  member's schools. Certificate and register numbers are assigned by the server, also
+  for records created offline.
 * **Web app (Gujarati first, English toggle, light/dark).** Sign-up and login with
   MFA, workspace switcher, command palette (Ctrl+K), dashboard with upcoming
   retirements, employee list/profile/edit with masked sensitive fields, service book
@@ -108,7 +123,7 @@ pip install -e ".[dev,pdf]"
 python -m playwright install chromium          # only needed for PDF output
 uvicorn app.asgi:app --reload                  # SQLite in ./data by default
 # API docs: http://localhost:8000/api/docs
-pytest -q                                      # 152 tests
+pytest -q                                      # 194 tests
 SCP_TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost/db pytest -q   # same suite on PostgreSQL
 ```
 

@@ -66,16 +66,17 @@ def conflicts(
     if status != "all":
         stmt = stmt.where(SyncConflict.status == status)
     svc = ctx.records
-    return [svc.conflict_view(c) for c in ctx.db.scalars(stmt)]
+    # a conflict carries record data: show it only to readers of that entity and row
+    return [svc.conflict_view(c) for c in ctx.db.scalars(stmt) if svc.can_see_conflict(c)]
 
 
 @router.get("/conflicts/{conflict_id}")
 def conflict(conflict_id: uuid.UUID, ctx: WorkspaceContext = Depends(workspace_context)):
     ctx.require("sync.use")
     c = ctx.db.get(SyncConflict, conflict_id)
-    if c is None:
-        raise HTTPException(404, "Conflict not found")
     svc = ctx.records
+    if c is None or not svc.can_see_conflict(c):
+        raise HTTPException(404, "Conflict not found")
     view = svc.conflict_view(c)
     if c.status == "resolved":
         spec = ENTITIES[c.entity]
