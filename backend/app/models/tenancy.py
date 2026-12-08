@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import enum
 import uuid
+from decimal import Decimal
 
 from sqlalchemy import Boolean, Enum, ForeignKey, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -108,8 +109,8 @@ class Plan(Base):
     key: Mapped[str] = mapped_column(String(50), unique=True)
     name_en: Mapped[str] = mapped_column(String(100))
     name_gu: Mapped[str | None] = mapped_column(String(100))
-    price_monthly_inr: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
-    price_yearly_inr: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    price_monthly_inr: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
+    price_yearly_inr: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
     limits: Mapped[dict] = mapped_column(default=dict)  # {"employees": 50, "users": 3, ...}; -1 = unlimited
     features: Mapped[list] = mapped_column(default=list)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -131,3 +132,8 @@ class Subscription(TenantScoped, Base):
     billing_cycle: Mapped[str] = mapped_column(String(10), default="yearly")
     current_period_end: Mapped[dt.datetime]
     created_at: Mapped[dt.datetime] = mapped_column(default=utcnow)
+    # Billing (Part 20): the paid period and its price drive pro-rata credit on a plan change.
+    period_start: Mapped[dt.datetime | None]
+    period_amount_inr: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
+    credit_inr: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"))
+    suspended_reason: Mapped[str | None] = mapped_column(String(500))

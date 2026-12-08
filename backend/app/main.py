@@ -3,6 +3,8 @@ and as the desktop/offline node (SQLite) depending on ``SCP_DEPLOYMENT_MODE``.""
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -17,7 +19,8 @@ from app.models import Plan
 from app.sync.service import ServiceError
 
 DEFAULT_PLANS = [
-    # Prices are placeholders for the product owner to set in /platform/plans.
+    # Prices are placeholders (VERIFY, exclusive of GST) for the product owner to set in
+    # /platform/plans. Enterprise is quoted per customer (no list price).
     {
         "key": "trial",
         "name_en": "Trial",
@@ -27,6 +30,8 @@ DEFAULT_PLANS = [
     },
     {
         "key": "individual",
+        "price_monthly_inr": Decimal("99"),  # VERIFY placeholder
+        "price_yearly_inr": Decimal("999"),  # VERIFY placeholder
         "name_en": "Individual",
         "name_gu": "વ્યક્તિગત",
         "limits": {"employees": 50, "users": 1, "schools": 1},
@@ -34,6 +39,8 @@ DEFAULT_PLANS = [
     },
     {
         "key": "clerk_professional",
+        "price_monthly_inr": Decimal("499"),  # VERIFY placeholder
+        "price_yearly_inr": Decimal("4999"),  # VERIFY placeholder
         "name_en": "Clerk Professional",
         "name_gu": "ક્લાર્ક પ્રોફેશનલ",
         "limits": {"employees": 500, "users": 2, "schools": 10, "workspaces": 10},
@@ -41,6 +48,8 @@ DEFAULT_PLANS = [
     },
     {
         "key": "single_school",
+        "price_monthly_inr": Decimal("999"),  # VERIFY placeholder
+        "price_yearly_inr": Decimal("9999"),  # VERIFY placeholder
         "name_en": "Single School",
         "name_gu": "એક શાળા",
         "limits": {"employees": 200, "users": 15, "schools": 1},
@@ -48,6 +57,8 @@ DEFAULT_PLANS = [
     },
     {
         "key": "multi_school",
+        "price_monthly_inr": Decimal("4999"),  # VERIFY placeholder
+        "price_yearly_inr": Decimal("49999"),  # VERIFY placeholder
         "name_en": "Multi-School Organization",
         "name_gu": "બહુ-શાળા સંસ્થા",
         "limits": {"employees": 3000, "users": 100, "schools": 50},
@@ -127,6 +138,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     from app.api import (
         admin,
         auth,
+        billing,
         documents,
         files,
         formulas,
@@ -157,6 +169,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(salary_tax.router, prefix=v1)
     app.include_router(school_registers.router, prefix=v1)
     app.include_router(salary.router, prefix=v1)
+    app.include_router(billing.router, prefix=v1)
+    app.include_router(billing.webhooks, prefix=v1)
+    app.include_router(billing.platform_billing, prefix=v1)
     app.include_router(admin.platform, prefix=v1)
     app.include_router(records.router, prefix=v1 + "/data")
 

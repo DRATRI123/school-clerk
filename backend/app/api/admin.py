@@ -7,6 +7,7 @@ Platform endpoints are separate from customer administration and require
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr, Field
@@ -124,8 +125,8 @@ class PlanIn(BaseModel):
     key: str = Field(pattern="^[a-z0-9_]{2,50}$")
     name_en: str
     name_gu: str | None = None
-    price_monthly_inr: float = Field(0, ge=0)
-    price_yearly_inr: float = Field(0, ge=0)
+    price_monthly_inr: Decimal = Field(Decimal("0"), ge=0, max_digits=12, decimal_places=2)
+    price_yearly_inr: Decimal = Field(Decimal("0"), ge=0, max_digits=12, decimal_places=2)
     limits: dict = Field(default_factory=dict)
     features: list[str] = Field(default_factory=list)
     active: bool = True
@@ -138,8 +139,8 @@ def list_plans(auth: AuthContext = Depends(platform_admin)):
             "key": p.key,
             "name_en": p.name_en,
             "name_gu": p.name_gu,
-            "price_monthly_inr": float(p.price_monthly_inr),
-            "price_yearly_inr": float(p.price_yearly_inr),
+            "price_monthly_inr": str(p.price_monthly_inr),
+            "price_yearly_inr": str(p.price_yearly_inr),
             "limits": p.limits,
             "features": p.features,
             "active": p.active,

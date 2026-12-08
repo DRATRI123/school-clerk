@@ -1,3 +1,12 @@
+from app.models.billing import (  # noqa: F401
+    BillingProfile,
+    BillingReminder,
+    Invoice,
+    InvoiceImmutable,
+    InvoiceSequence,
+    Payment,
+    WebhookEvent,
+)
 from app.models.domain import (  # noqa: F401
     CustomFieldDefinition,
     DocumentTemplate,

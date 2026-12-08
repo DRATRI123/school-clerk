@@ -54,6 +54,20 @@ class Settings(BaseSettings):
     login_rate_limit_per_minute: int = 10
     trial_days: int = 30
 
+    # Billing (Part 20). Seller details printed on GST invoices; the GST rate, SAC, grace
+    # days and reminder days are DATA in app/billing/packs (draft, VERIFY).
+    billing_seller_name: str = "SCHOOL CLERK PRO"
+    billing_seller_gstin: str | None = None  # None = invoices say "GSTIN: not registered"
+    billing_seller_state_code: str = "24"  # GST state code of the seller (24 = Gujarat)
+    billing_seller_address: str | None = None
+    # Shown on the customer billing page when no gateway is configured (bank / UPI details).
+    billing_manual_instructions: str | None = None
+    # Razorpay: payments by gateway are enabled only when the key id and secret are set.
+    razorpay_key_id: str | None = None
+    razorpay_key_secret: str | None = None
+    razorpay_webhook_secret: str | None = None
+    razorpay_api_base: str = "https://api.razorpay.com/v1"
+
     # Sync
     sync_pull_page_size: int = 500
     sync_push_max_changes: int = 500
